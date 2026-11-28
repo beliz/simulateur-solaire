@@ -1,0 +1,65 @@
+# Modèle énergétique et financier v1
+
+## Conventions
+
+- Énergie : kWh ; capacité : kWh utilisables restituables ; puissance PV : kWc.
+- Tous les taux sont des fractions entre 0 et 1 dans le domaine.
+- a : taux direct demandé, b : taux utile batterie demandé, eta : rendement aller-retour.
+- Les deux sliders ont le même dénominateur : production photovoltaïque.
+- b est une énergie APRES pertes. La recharge correspondante vaut b × production / eta.
+- Les consommations mensuelles représentent toute la consommation du logement, pas le soutirage d’une maison déjà équipée.
+- Deux profils mensuels indicatifs normalisés sont proposés, sans prétention statistique.
+
+## Équations mensuelles
+
+Pour P production et C consommation :
+
+```
+direct = min(P × a, C)
+surplus = P - direct
+besoin = C - direct
+batterie = min(P × b × facteurVieillissementBatterie, besoin, surplus × eta)
+charge = batterie / eta
+pertes = charge - batterie
+surplusNonValorisé = surplus - charge
+réseau = besoin - batterie
+```
+
+Lorsque la batterie est désactivée, batterie, charge et pertes sont nuls.
+
+Identités vérifiées par les tests :
+
+```
+P = direct + batterie + pertes + surplusNonValorisé
+C = direct + batterie + réseau
+```
+
+Le slider batterie est borné à (1-a) × eta. Le moteur conserve ses propres plafonds pour accepter de manière sûre d’autres interfaces. Les taux retenus annuels sont les sommes des flux divisées par la somme des productions, pas une moyenne simple de pourcentages.
+
+## Batterie
+
+Cycles complets équivalents = énergie annuelle restituée / capacité utilisable restituable. C’est un indicateur de sollicitation exigée, pas une validation de faisabilité. Un avertissement apparaît au-delà de 365 cycles/an ; ce seuil n’est pas une limite physique universelle.
+
+Aucun état de charge ni limite de puissance n’est simulé. Aucun stockage saisonnier. Pas de capacité déduite du nombre de cycles. Ni chimie ni garantie constructeur ne sont utilisées pour prédire une fin de vie.
+
+Le vieillissement simplifié réduit à la fois capacité et restitution cible. Un remplacement en début d’année restaure le facteur batterie à 1. Son coût est comptabilisé dans cette année. Les paramètres d’origine sont repris.
+
+## Finances
+
+Année 0 : prix solaire négatif, plus surcoût batterie dans le scénario combiné.
+Année n : production initiale × (1-dégradation)^(n-1).
+
+Exactement : tarif(n) = prixInitial × (1 + croissanceTarif)^(n-1).
+
+Économie brute = énergie solaire utile × prix du kWh.
+Flux net panneaux = économie directe - entretien panneaux.
+Flux net combiné = flux panneaux + économie batterie - entretien batterie - remplacement.
+Gain marginal batterie = cumul combiné - cumul panneaux.
+
+Les trois bilans partagent les mêmes panneaux et le même taux direct. La première année n’est pas déjà dégradée. Les totaux ne sont pas arrondis avant calcul.
+
+Amortissement : premier passage d’un bilan annuel négatif à positif, interpolé linéairement. C’est une approximation annuelle ; un coût de remplacement peut ramener le bilan en négatif ensuite. Pas de revenu d’injection, réduction d’abonnement, crédit, fiscalité, subvention automatique, actualisation ou inflation indépendante du tarif. Les paramètres sont des hypothèses, jamais des prédictions garanties.
+
+## Production et provenance
+
+Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géographique n’est deviné. En mode PVGIS, le résultat est attaché à une clé comprenant coordonnées, orientation, inclinaison, puissance et pertes. Modifier ces paramètres rend le résultat obsolète et masque le bilan jusqu’au nouveau calcul. La date et les paramètres du résultat sont conservés localement.

@@ -1,0 +1,15 @@
+import {distributeAnnual} from '../domain/simulation.js';
+export const SCHEMA_VERSION=1;
+export const DEFAULT_STATE={
+  version:SCHEMA_VERSION,annual:6000,profile:'electric',consumptionMode:'annual',
+  consumption:distributeAnnual(6000,'electric'),
+  productionMode:'manual',
+  // Illustrative monthly distribution, explicitly labelled; NOT a PVGIS result.
+  production:[120,180,300,390,450,470,480,420,330,240,140,100],
+  location:{lat:46.6,lon:4.3,tilt:30,azimuth:180,panelCount:8,panelWatts:400,loss:14},
+  productionSource:null,
+  directRate:0.30,batteryRate:0.20,batteryEnabled:true,efficiency:0.90,capacity:5,
+  solarCost:3000,batteryCost:2000,price:0.25,maintenance:0,batteryMaintenance:0,
+  degradation:0.005,batteryFade:0.02,priceGrowth:0,replacementYear:0,replacementCost:2000,
+};
+export const freshState=()=>structuredClone(DEFAULT_STATE);
