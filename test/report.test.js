@@ -22,10 +22,10 @@ test('Le récapitulatif utilise le taux réellement retenu et les unités énerg
   assert.ok(s.actualRate<s.requestedRate);
 });
 test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
-  for(const batteryEnabled of [true,false]){
-    const pdf=await generateReport({...freshState(),batteryEnabled});
+  for(const batteryEnabled of [true,false])for(const studyYears of [10,20,30]){
+    const pdf=await generateReport({...freshState(),batteryEnabled,studyYears});
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-    assert.match(pdf.toString('latin1'),/\/Count 5\b/);
+    assert.match(pdf.toString('latin1'),new RegExp('/Count '+(5+Math.ceil((studyYears+1)/11))+'\\b'));
     assert.match(pdf.toString('latin1'),/FontFile2/);
     assert.ok(pdf.length>15000);
   }

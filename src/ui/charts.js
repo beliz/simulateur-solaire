@@ -34,16 +34,17 @@ export function monthlyChart(months) {
   return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Consommation mensuelle répartie entre solaire direct, batterie et réseau ; courbe de production solaire. Les valeurs exactes sont dans le tableau de détail.">'+svg+'</svg>';
 }
 export function financeChart(rows,enabled) {
+  const horizon=rows.at(-1).year;
   const keys=enabled?['solar','combined']:['solar'];
   const values=rows.flatMap(r=>keys.map(k=>r[k]));
   const min=Math.min(0,...values)*1.12,max=Math.max(1,...values)*1.12;
   const {svg:axis,y}=axes(max,min,true);
   let svg=axis;
-  for(let i=0;i<=10;i++) svg+='<text x="'+(L+(W-L-R)*i/10)+'" y="'+(H-13)+'" text-anchor="middle">'+i+'</text>';
+  for(let i=0;i<=10;i++) svg+='<text x="'+(L+(W-L-R)*i/10)+'" y="'+(H-13)+'" text-anchor="middle">'+(i*horizon/10)+'</text>';
   for(const key of keys) {
-    const points=rows.map(r=>(L+(W-L-R)*r.year/10)+','+y(r[key])).join(' ');
+    const points=rows.map(r=>(L+(W-L-R)*r.year/horizon)+','+y(r[key])).join(' ');
     svg+='<polyline points="'+points+'" fill="none" stroke="'+colors[key]+'" stroke-width="3" stroke-linejoin="round"/>';
-    for(const row of rows) svg+='<circle cx="'+(L+(W-L-R)*row.year/10)+'" cy="'+y(row[key])+'" r="3" fill="'+colors[key]+'"><title>Année '+row.year+' : '+euro(row[key])+'</title></circle>';
+    for(const row of rows) svg+='<circle cx="'+(L+(W-L-R)*row.year/horizon)+'" cy="'+y(row[key])+'" r="3" fill="'+colors[key]+'"><title>Année '+row.year+' : '+euro(row[key])+'</title></circle>';
   }
-  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Bilan financier cumulé sur dix ans. Le franchissement de zéro représente le premier amortissement.">'+svg+'</svg>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Bilan financier cumulé sur la durée choisie. Le franchissement de zéro représente le premier amortissement.">'+svg+'</svg>';
 }

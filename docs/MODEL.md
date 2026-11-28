@@ -1,4 +1,4 @@
-# Modèle énergétique et financier v1
+# Modèle énergétique et financier v0.3
 
 ## Conventions
 
@@ -18,7 +18,7 @@ Pour P production et C consommation :
 direct = min(P × a, C)
 surplus = P - direct
 besoin = C - direct
-batterie = min(P × b × facteurVieillissementBatterie, besoin, surplus × eta)
+batterie = min(P × b × facteurVieillissementBatterie, besoin, surplus × eta, cyclesRestants × capacitéEffective)
 charge = batterie / eta
 pertes = charge - batterie
 surplusNonValorisé = surplus - charge
@@ -40,7 +40,7 @@ Le slider batterie est borné à (1-a) × eta. Le moteur conserve ses propres pl
 
 Cycles complets équivalents = énergie annuelle restituée / capacité utilisable restituable. C’est un indicateur de sollicitation exigée, pas une validation de faisabilité. Un avertissement apparaît au-delà de 365 cycles/an ; ce seuil n’est pas une limite physique universelle.
 
-Aucun état de charge ni limite de puissance n’est simulé. Aucun stockage saisonnier. Pas de capacité déduite du nombre de cycles. Ni chimie ni garantie constructeur ne sont utilisées pour prédire une fin de vie.
+Aucun état de charge ni limite de puissance n’est simulé. Aucun stockage saisonnier. Pas de capacité déduite du nombre de cycles. Le seuil choisi de cycles est une convention de retrait économique : une spécification constructeur à 70 % ou 80 % de capacité restante n’est pas une date de panne.
 
 Le vieillissement simplifié réduit à la fois capacité et restitution cible. Un remplacement en début d’année restaure le facteur batterie à 1. Son coût est comptabilisé dans cette année. Les paramètres d’origine sont repris.
 
@@ -63,3 +63,16 @@ Amortissement : premier passage d’un bilan annuel négatif à positif, interpo
 ## Production et provenance
 
 Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géographique n’est deviné. En mode PVGIS, le résultat est attaché à une clé comprenant coordonnées, orientation, inclinaison, puissance et pertes. Modifier ces paramètres rend le résultat obsolète et masque le bilan jusqu’au nouveau calcul. La date et les paramètres du résultat sont conservés localement.
+
+## Horizon et durées de vie (v0.3)
+
+- `studyYears` : 10, 20 ou 30. Le changement dans les résultats recalcule graphiques, tableaux, point d’amortissement et données du PDF. Les séries énergétiques affichées restent celles de la première année.
+- `panelLifetimeYears` : entier entre 1 et 60, 30 par défaut. Production et entretien panneaux nuls à partir de l’année suivante ; aucun remplacement automatique, ni valeur résiduelle.
+- `batteryLifetimeCycles` : entre 1 et 100 000, 6 000 par défaut. Cycles équivalents cumulés mois par mois = énergie utile / capacité utilisable effective de l’année. Un dernier mois peut n’utiliser que le reliquat. Les sorties sont ensuite nulles jusqu’à un remplacement.
+- L’entretien batterie reste dû l’année d’utilisation partielle ou si elle est encore en service ; il cesse les années intégralement retirées.
+- Un remplacement facultatif au début d’une année 1–30 réinitialise âge et compteur de cycles, même si le seuil précédent n’est pas atteint. Le coût est déduit dans cette année si elle est comprise dans l’étude. Pas d’achat automatique au seuil.
+- La diminution annuelle de capacité est indépendante du budget de cycles. Cette approximation ne reproduit pas les courbes électrochimiques et ne déduit pas une durée calendaire du seul nombre de cycles.
+- L’année 1 sert de référence : la production de l’année 30 est multipliée par (1-d)^29. La phrase « après 30 ans révolus » utilise (1-d)^30.
+- Les anciens scénarios sauvegardés reçoivent les nouveaux paramètres par fusion avec les valeurs par défaut.
+
+Les durées de vie des onduleurs, coûts de remplacement associés et évolutions futures de consommation ne sont pas modélisés automatiquement. Les comparaisons utilisent le même taux direct avec et sans batterie.

@@ -2,13 +2,13 @@ import {fileURLToPath} from 'node:url';
 import PDFDocument from 'pdfkit';
 import {simulate,MONTHS} from '../src/domain/simulation.js';
 import {reportSummary} from '../src/domain/report.js';
-import {CATALOG} from '../src/data/catalog.js';
+import {CATALOG,productLink} from '../src/data/catalog.js';
 import {parsePvgisParams} from './pvgis.js';
 import {locationKey} from '../src/services/pvgis.js';
 const ink='#202d35',green='#19766b',muted='#63727c',gold='#956b25',purple='#7d6ac8';
 const f=(n,d=0)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n).replace(/[\u202f\u00a0]/g,' ');
 const euro=n=>f(n)+' €',kwh=n=>f(n,1)+' kWh',pct=n=>f(n*100,1)+' %';
-const payback=n=>n===null?'Non amorti sur 10 ans':n===0?'Immédiat':f(n,1)+' ans';
+const payback=(n,years)=>n===null?'Non amorti sur '+years+' ans':n===0?'Immédiat':f(n,1)+' ans';
 export function validateReport(c){
   simulate(c);
   if(!c.location) throw Error('Configuration des panneaux manquante.');
@@ -19,7 +19,7 @@ export function validateReport(c){
   return c;
 }
 export async function generateReport(config){
-  const c=validateReport(config),r=simulate(c),s=reportSummary(c,r),t=r.firstYear.totals;
+  const c=validateReport({studyYears:10,panelLifetimeYears:30,batteryLifetimeCycles:6000,...config}),r=simulate(c),s=reportSummary(c,r),t=r.firstYear.totals;
   const doc=new PDFDocument({size:'A4',margin:42,bufferPages:true,info:{Title:'Simulation de rentabilité solaire',Author:'Clair solaire'}});
   doc.registerFont('Body',fileURLToPath(new URL('./fonts/DejaVuSans.ttf',import.meta.url)));
   const chunks=[];const done=new Promise((resolve,reject)=>{doc.on('data',b=>chunks.push(b));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
@@ -38,8 +38,8 @@ export async function generateReport(config){
       r.firstYear.months.forEach((m,i)=>{let base=0;for(const [key,color] of [['direct','#d69b24'],['battery',purple],['grid','#b5c4d1']]){doc.rect(left+i*dx+9,y(base+m[key]),18,(m[key]/(high-low))*height).fill(color);base+=m[key];}text(MONTHS[i],left+i*dx,bottom+9,8,muted,dx);});
       r.firstYear.months.forEach((m,i)=>{const x=left+(i+.5)*dx;if(i===0)doc.moveTo(x,y(m.production));else doc.lineTo(x,y(m.production));});doc.strokeColor(green).lineWidth(2).stroke();
     }else{
-      for(const key of c.batteryEnabled?['solar','combined']:['solar']){r.rows.forEach((v,i)=>{const x=left+i*(right-left)/10;if(i===0)doc.moveTo(x,y(v[key]));else doc.lineTo(x,y(v[key]));});doc.strokeColor(key==='solar'?green:purple).lineWidth(2).stroke();}
-      r.rows.forEach(v=>text(v.year,left+v.year*(right-left)/10-3,bottom+9,8,muted,25));
+      for(const key of c.batteryEnabled?['solar','combined']:['solar']){r.rows.forEach((v,i)=>{const x=left+i*(right-left)/r.studyYears;if(i===0)doc.moveTo(x,y(v[key]));else doc.lineTo(x,y(v[key]));});doc.strokeColor(key==='solar'?green:purple).lineWidth(2).stroke();}
+      r.rows.filter(v=>v.year%(r.studyYears/10)===0).forEach(v=>text(v.year,left+v.year*(right-left)/r.studyYears-3,bottom+9,8,muted,25));
       if(low<0){doc.moveTo(left,y(0)).lineTo(right,y(0)).dash(3).strokeColor('#8c9e99').lineWidth(.6).stroke().undash();}
     }
   }
@@ -69,6 +69,8 @@ export async function generateReport(config){
   doc.addPage();title('Configuration et hypothèses');
   section('Installation et usages',130);
   const specs=[
+    ['Durée de l’étude / panneaux',c.studyYears+' ans / '+c.panelLifetimeYears+' ans'],
+    ['Seuil de retrait batterie',c.batteryEnabled?f(c.batteryLifetimeCycles)+' cycles équivalents':'Sans objet'],
     ['Mode de consommation',c.consumptionMode==='monthly'?'Saisie des 12 mois':c.profile==='electric'?'Annuel, profil chauffage électrique / PAC':'Annuel, profil sans chauffage électrique'],
     ['Panneaux',c.location.panelCount+' × '+f(c.location.panelWatts)+' Wc'],
     ['Localisation GPS',f(c.location.lat,5)+' / '+f(c.location.lon,5)+(c.productionMode==='manual'?' (non utilisée en mode manuel)':'')],
@@ -80,9 +82,9 @@ export async function generateReport(config){
     ['Rendement aller-retour',c.batteryEnabled?pct(c.efficiency):'Sans objet'],
     ['Sollicitation annuelle',c.batteryEnabled?f(r.firstYear.cycles,1)+' cycles équivalents':'Sans objet'],
     ['Baisse de production / capacité par an',pct(c.degradation)+' / '+(c.batteryEnabled?pct(c.batteryFade):'sans objet')],
-  ];specs.forEach((v,i)=>row(...v,159+i*30));
+  ];specs.forEach((v,i)=>row(...v,159+i*25));
   doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
-  const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],['Panneaux, onduleur et pose',euro(c.solarCost)],['Surcoût batterie',euro(c.batteryEnabled?c.batteryCost:0)],['Entretien annuel panneaux / batterie',euro(c.maintenance)+' / '+euro(c.batteryEnabled?c.batteryMaintenance:0)],['Remplacement batterie',c.batteryEnabled&&c.replacementYear?'Début année '+c.replacementYear+' : '+euro(c.replacementCost):'Aucun sur 10 ans']];
+  const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],['Panneaux, onduleur et pose',euro(c.solarCost)],['Surcoût batterie',euro(c.batteryEnabled?c.batteryCost:0)],['Entretien annuel panneaux / batterie',euro(c.maintenance)+' / '+euro(c.batteryEnabled?c.batteryMaintenance:0)],['Remplacement batterie',c.batteryEnabled&&c.replacementYear?'Début année '+c.replacementYear+' : '+euro(c.replacementCost):'Aucun remplacement programmé']];
   money.forEach((v,i)=>row(...v,546+i*30,gold));
 
   doc.addPage();title('Bilan énergétique détaillé');
@@ -92,13 +94,18 @@ export async function generateReport(config){
   table(['Mois','Conso.','Prod.','Direct','Batterie\nutile','Charge','Pertes','Surplus','Réseau'],rows,155,[43,59,59,59,59,58,58,58,58]);
   section('Lecture du bilan',584);
   text('Production = consommation directe + énergie restituée par la batterie + pertes de stockage + surplus non valorisé.\nConsommation = solaire direct + énergie restituée par la batterie + achats au réseau.\nLa charge de la batterie inclut les pertes ; seule l’énergie restituée fait économiser de l’électricité.',42,614,10,muted);
-  if(r.notices.length) text(r.notices.join('\n'),42,700,9,gold);
+  text('Les limites de durée de vie et les alertes sont détaillées en fin de rapport.',42,710,9,gold);
 
-  doc.addPage();title('Rentabilité sur dix ans');
-  text('Bilan cumulé en euros · vert : panneaux seuls · violet : avec batterie',42,125,9,muted);
-  chart(false,157,143);
-  table(['Année','Économie\ndirecte','Économie\nbatterie','Rempla-\ncement','Cumul\npanneaux','Cumul avec\nbatterie'],r.rows.map(v=>[v.year,...['solarSaving','batterySaving','replacement','solar','combined'].map(k=>f(v[k],1))]),335,[46,93,93,93,93,93]);
-  text('Amortissement panneaux : '+payback(r.payback.solar)+'\nAvec batterie : '+payback(r.payback.combined)+' · Batterie seule : '+payback(r.payback.incremental),42,697,10,green);
+  const financialRows=r.rows.map(v=>[v.year,...['solarSaving','batterySaving','replacement','solar','combined'].map(k=>f(v[k],1))]);
+  for(let offset=0;offset<financialRows.length;offset+=11){
+    doc.addPage();title('Rentabilité sur '+r.studyYears+' ans');
+    if(offset===0){
+      text('Bilan cumulé en euros · vert : panneaux seuls · violet : avec batterie',42,125,9,muted);
+      chart(false,157,143);
+    }else text('Détail des années '+financialRows[offset][0]+' à '+financialRows[Math.min(offset+10,financialRows.length-1)][0],42,128,10,muted);
+    table(['Année','Économie\ndirecte','Économie\nbatterie','Rempla-\ncement','Cumul\npanneaux','Cumul avec\nbatterie'],financialRows.slice(offset,offset+11),offset===0?335:155,[46,93,93,93,93,93]);
+    text('Amortissement panneaux : '+payback(r.payback.solar,r.studyYears)+(c.batteryEnabled?'\nAvec batterie : '+payback(r.payback.combined,r.studyYears)+' · Batterie seule : '+payback(r.payback.incremental,r.studyYears):''),42,697,10,green);
+  }
 
   doc.addPage();title('Méthode et provenance');
   section('Hypothèses du modèle',133);
@@ -107,7 +114,26 @@ export async function generateReport(config){
   text(source+(c.productionMode==='pvgis'?'\nPVGIS 5.3, calcul récupéré le '+String(c.productionSource.retrievedAt).slice(0,10):'\nLes valeurs mensuelles saisies sont reproduites dans le bilan énergétique.'),42,523,10,muted);
   const preset=CATALOG.find(p=>p.id===c.catalogId);
   if(preset?.source){section('Préconfiguration EcoFlow',589);text(preset.label+'\nCaractéristiques vérifiées le '+preset.verifiedAt+'. Capacité nominale : '+kwh(preset.nominalUnitKWh*preset.batteryCount)+'. Hypothèse de capacité utilisable : 90 % du nominal. Rendement et prix non certifiés par EcoFlow.\n'+preset.source,42,618,10,muted);}
-  text('Version du modèle : 0.2 · https://github.com/beliz/simulateur-solaire',42,747,8,muted);
+  text('Version du modèle : 0.3 · https://github.com/beliz/simulateur-solaire',42,747,8,muted);
+  doc.addPage();title('Durées de vie et repères');
+  section('Conventions de durée de vie',133);
+  text('Étude : '+c.studyYears+' ans. Production arrêtée après '+c.panelLifetimeYears+' ans, sans remplacement automatique des panneaux.\nBatterie : seuil de '+f(c.batteryLifetimeCycles)+' cycles complets équivalents. Le calcul arrête sa contribution à ce seuil jusqu’au remplacement programmé éventuel. Ce seuil est une convention économique, pas une prédiction de panne. Le vieillissement calendaire et les cycles sont distincts.\nRendement de 90 % : pour 1 kWh chargé, 0,9 kWh est restitué aux appareils. Les pertes ne sont comptées qu’une fois.',42,162,10,muted);
+  if(r.notices.length)text(r.notices.join('\n'),42,310,9,gold);
+  section('Sources pour choisir vos hypothèses',440);
+  const citations=[
+    ['Hespul / INES : simulations selon puissance et usages','https://evaluer-mon-devis.photovoltaique.info/'],
+    ['ADEME : déplacer les usages vers les heures solaires','https://www.ademe.fr/wp-content/uploads/2025/01/avis-ademe-autoconsommation-photovoltaique_-janvier-2025.pdf'],
+    ['EDF : 30–40 % sans pilotage, 70–80 % avec batterie (repères commerciaux)','https://www.edf-solutions-solaires.com/guide-solaire/panneau-solaire-autoconsommation/'],
+    ['Jordan & Kurtz (2013) : médiane historique de dégradation 0,5 %/an','https://doi.org/10.1002/pip.1182']
+  ];
+  citations.forEach(([label,url],i)=>{
+    text(label,42,471+i*40,9,green);
+    doc.link(42,471+i*40,511,30,url);
+    text('Ouvrir la source',42,487+i*40,8,muted);
+  });
+  const chosenLink=productLink(preset);
+  if(chosenLink){text('Voir le kit sélectionné'+(chosenLink.affiliated?' (lien affilié)':''),42,651,10,green);doc.link(42,651,511,25,chosenLink.url);}
+  text('Les taux documentés sont des repères, pas une promesse pour ce logement. Les curseurs portent sur la production : 30 % direct + 40 % batterie = 70 % utiles au total. Les courbes horaires et l’état de charge ne sont pas simulés.',42,693,9,muted);
   const range=doc.bufferedPageRange();
   for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Clair solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
   doc.end();return done;

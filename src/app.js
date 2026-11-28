@@ -2,20 +2,23 @@ import {setupTabs} from './ui/tabs.js';
 import {reportSummary} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
 import {freshState} from './data/defaults.js';
-import {CATALOG,applyPreset} from './data/catalog.js';
+import {CATALOG,applyPreset,productLink} from './data/catalog.js';
 import {loadState,saveState} from './services/storage.js';
 import {fetchProduction,locationKey} from './services/pvgis.js';
 import {monthlyChart,financeChart} from './ui/charts.js';
 import {fmt,euro,energy,percent,payback} from './ui/format.js';
 
+import {renderEvidence} from './ui/evidence.js';
+renderEvidence();
 const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
 const tabs=setupTabs();
-const numericFields=['batteryCount','price','capacity','solarCost','batteryCost','maintenance','batteryMaintenance','replacementYear','replacementCost'];
+const numericFields=['panelLifetimeYears','batteryLifetimeCycles','batteryCount','price','capacity','solarCost','batteryCost','maintenance','batteryMaintenance','replacementYear','replacementCost'];
 const percentFields=['directRate','batteryRate','efficiency','degradation','batteryFade','priceGrowth'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts','loss'];
 const form=$('project-form');
 $('preset').replaceChildren(...CATALOG.map(p=>new Option(p.label,p.id)));
+$('replacementYear').replaceChildren(new Option('Aucun remplacement programmé','0'),...Array.from({length:30},(_,i)=>new Option('Au début de l’année '+(i+1),String(i+1))));
 function createMonthInputs(container,prefix) {
   const fragment=document.createDocumentFragment();
   MONTHS.forEach((month,i)=>{
@@ -30,6 +33,7 @@ createMonthInputs($('consumption-months'),'cons');
 createMonthInputs($('production-months'),'prod');
 function fillInputs() {
   $('preset').value=state.catalogId||'custom';
+  $('studyYears').value=state.studyYears??10;
   state.batteryCount ||= 1;
   $('annual').value=state.annual;
   $('profile').value=state.profile;
@@ -50,12 +54,13 @@ function updateVisibility() {
   $('pvgis-fields').hidden=!pvgis;
   $('manual-fields').hidden=pvgis;
   $('battery-fields').hidden=!enabled;
+  $('battery-rate-fields').hidden=!enabled;
   $('battery-advanced').hidden=!enabled;
   document.querySelectorAll('.battery-money,.battery-budget').forEach(e=>e.hidden=!enabled);
   for(const id of ['annual','profile']) $(id).disabled=monthly;
   for(let i=0;i<12;i++) {$('cons-'+i).disabled=!monthly;$('prod-'+i).disabled=pvgis;}
   for(const key of ['lat','lon','tilt','azimuth','loss']) $(key).disabled=!pvgis;
-  for(const key of ['batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','batteryMaintenance','replacementYear','replacementCost']) $(key).disabled=!enabled;
+  for(const key of ['batteryLifetimeCycles','batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','batteryMaintenance','replacementYear','replacementCost']) $(key).disabled=!enabled;
 }
 function readInputs() {
   state.annual=$('annual').valueAsNumber;
@@ -81,13 +86,14 @@ function metric(label,value,detail,featured=false) {
 }
 function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
-  const summary=reportSummary(state,result);
+  const summary=reportSummary(state,result),horizon=r.studyYears;
+  $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
   $('scenario-summary').innerHTML='<div><small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div><small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div><small>Stockage utilisable</small><strong>'+(summary.batteryCount?summary.batteryCount+' batterie(s) · '+fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div><small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div>';
   const note=document.createElement('p');note.className='summary-note';note.textContent=summary.kit+' · Taux demandé : '+percent(summary.requestedRate)+' ('+percent(state.directRate)+' en direct'+(state.batteryEnabled?' + '+percent(state.batteryRate)+' via batterie':'')+'). Taux retenu après plafonnement : '+percent(summary.actualRate)+'.';$('scenario-summary').append(note);
   const gross=(t.direct+t.battery)*state.price;
   $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année, avant entretien',true)+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile')+
-    metric('Bilan net à 10 ans',euro(withBattery?last.combined:last.solar),'Achat et frais inclus');
+    metric('Bilan net à '+horizon+' ans',euro(withBattery?last.combined:last.solar),'Achat et frais inclus');
   $('monthly-chart').innerHTML=monthlyChart(a.months);
   $('finance-chart').innerHTML=financeChart(r.rows,withBattery);
   document.querySelectorAll('.battery-legend').forEach(e=>e.hidden=!withBattery);
@@ -105,8 +111,8 @@ function renderResults() {
   $('notices').replaceChildren(...r.notices.map(message=>{
     const el=document.createElement('p');el.className='notice';el.textContent=message;return el;
   }));
-  $('comparison').innerHTML='<div><h4>Panneaux seuls</h4><strong>'+euro(last.solar)+'</strong><p>Bilan net sur 10 ans</p><p>Amortissement : '+payback(r.payback.solar)+'</p></div>'+
-    (withBattery?'<div><h4>Panneaux + batterie</h4><strong>'+euro(last.combined)+'</strong><p>Bilan net sur 10 ans</p><p>Amortissement : '+payback(r.payback.combined)+'</p></div><div><h4>Ce que la batterie ajoute</h4><strong>'+euro(last.incremental)+'</strong><p>Gain net supplémentaire sur 10 ans</p><p>Surcoût amorti : '+payback(r.payback.incremental)+'</p></div>':
+  $('comparison').innerHTML='<div><h4>Panneaux seuls</h4><strong>'+euro(last.solar)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.solar,horizon)+'</p></div>'+
+    (withBattery?'<div><h4>Panneaux + batterie</h4><strong>'+euro(last.combined)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.combined,horizon)+'</p></div><div><h4>Ce que la batterie ajoute</h4><strong>'+euro(last.incremental)+'</strong><p>Gain net supplémentaire sur '+horizon+' ans</p><p>Surcoût amorti : '+payback(r.payback.incremental,horizon)+'</p></div>':
       '<div><h4>Investissement initial</h4><strong>'+euro(state.solarCost)+'</strong><p>Installation complète hors batterie</p></div>');
   $('monthly-table').innerHTML='<caption>Bilan énergétique de la première année · kWh</caption><thead><tr><th scope="col">Mois</th>'+['Consommation','Production','Direct','Via batterie','Charge batterie','Pertes','Surplus','Réseau'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
     a.months.map((m,i)=>'<tr><th scope="row">'+MONTHS[i]+'</th>'+['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>'<td>'+fmt(m[k],1)+'</td>').join('')+'</tr>').join('')+
@@ -116,7 +122,7 @@ function renderResults() {
   const source=state.productionMode==='pvgis'?'PVGIS 5.3, relevé le '+new Date(state.productionSource.retrievedAt).toLocaleDateString('fr-FR'):
     state.manualEdited?'Production mensuelle saisie manuellement':'Production illustrative : remplacez les valeurs avant toute décision';
   $('assumptions').textContent=source+'. Production : '+energy(t.production)+'. Consommation : '+energy(t.consumption)+'. Prix du kWh : '+fmt(state.price,3)+' €. Évolution annuelle du tarif : '+percent(state.priceGrowth)+
-    '. Dégradation solaire : '+percent(state.degradation)+'/an. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité de batterie sert à calculer les cycles équivalents, pas à garantir le taux choisi. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
+    '. Étude : '+horizon+' ans. Durée des panneaux : '+state.panelLifetimeYears+' ans. Seuil batterie : '+state.batteryLifetimeCycles+' cycles. Dégradation solaire : '+percent(state.degradation)+'/an. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité de batterie sert à calculer les cycles équivalents, pas à garantir le taux choisi. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
 }
 function refresh(calculate=false) {
   if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;}
@@ -147,8 +153,9 @@ function refresh(calculate=false) {
     $('battery-specs').textContent='Capacité totale utilisable pour l’ensemble des batteries.';
     if(preset?.source){
       const note=document.createElement('p');note.textContent=preset.model+' · '+preset.batteryCount+' batterie(s) · '+fmt(preset.nominalUnitKWh*preset.batteryCount,2)+' kWh nominaux. Capacité utilisable préremplie à 90 % du nominal : hypothèse modifiable. Prix conservés : renseignez votre devis.';
-      const link=document.createElement('a');link.href=preset.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Fiche EcoFlow · vérifiée le 28/11/2026';description.append(note,link);
-      $('battery-specs').textContent='LFP · 6 000 cycles annoncés à 70 % de capacité restante. Rendement et vieillissement : hypothèses de calcul, pas garanties constructeur. Limite réseau 800 W non simulée par le bilan mensuel.';
+      description.append(note);
+      const target=productLink(preset);if(target){const link=document.createElement('a');link.href=target.url;link.target='_blank';link.rel=target.affiliated?'sponsored noopener noreferrer':'noopener noreferrer';link.className='product-link';link.textContent='Voir ce kit EcoFlow ↗';description.append(link);if(target.affiliated){const disclosure=document.createElement('small');disclosure.className='affiliate-note';disclosure.textContent='Lien affilié : un achat peut rémunérer le site.';description.append(disclosure);}}
+      $('battery-specs').textContent='LFP · '+fmt(preset.cycles)+' cycles annoncés à '+percent(preset.capacityRetention)+' de capacité restante. Rendement et vieillissement : hypothèses de calcul, pas garanties constructeur. Limite réseau 800 W non simulée par le bilan mensuel.';
     }
     $('save-state').textContent=saveState(state)?'Sauvegarde sur cet appareil':'Sauvegarde locale indisponible';
     if(state.productionMode==='pvgis' && (!state.productionSource || state.productionSource.key!==locationKey(state.location))) {
@@ -248,4 +255,5 @@ $('download-pdf').addEventListener('click',async()=>{
     $('pdf-status').textContent='PDF téléchargé.';
   }catch(error){$('pdf-status').textContent=error.message;}finally{$('download-pdf').disabled=false;}
 });
+$('studyYears').addEventListener('change',()=>{state.studyYears=Number($('studyYears').value);$('pdf-status').textContent='';refresh(true);});
 fillInputs();refresh();

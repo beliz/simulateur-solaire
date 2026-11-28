@@ -1,6 +1,6 @@
 # Clair solaire — simulateur d’autoconsommation
 
-Version 0.2 d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et énergie utile restituée par la batterie. Interface en français, responsive, thème clair.
+Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et énergie utile restituée par la batterie. Interface en français, responsive, thème clair.
 
 ## Démarrer
 
@@ -30,7 +30,7 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Batterie facultative : capacité utilisable, rendement aller-retour, coût, vieillissement simplifié.
 - Conservation des flux mensuels, surplus non rémunéré, plafonnement par les besoins.
 - Comparaison panneaux seuls / panneaux + batterie / rentabilité marginale du stockage.
-- Projection sur dix ans : prix du kWh, dégradation, entretien, remplacement facultatif.
+- Projection sur 10, 20 ou 30 ans, réglable dans les résultats : prix du kWh, dégradation, entretien, remplacement facultatif.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
 - Trois kits EcoFlow sourcés : STREAM Pro 900 Wc, STREAM Ultra 1 800 Wc et STREAM Ultra + AC Pro 1 800 Wc. Capacité utilisable estimée à 90 % du nominal ; prix et rendement à vérifier par l’utilisateur.
 - Tests du domaine et validation des paramètres PVGIS.
@@ -73,9 +73,9 @@ Données et calculs : Commission européenne, Joint Research Centre. Le modèle 
 
 Les tests Node sont fournis via npm test. Un environnement Node et une vérification visuelle navigateur sont nécessaires avant de considérer une version prête pour un déploiement public. L’intégration réelle PVGIS doit également être essayée dans l’environnement d’hébergement.
 
-## Interface et PDF (v0.2)
+## Interface et PDF (v0.3)
 
-Quatre onglets à grandes icônes : situation, panneaux, batterie, hypothèses. Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification masque les anciens résultats et invalide leur export. L’export télécharge un véritable PDF de cinq pages, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
+Quatre onglets à grandes icônes : situation, panneaux, batterie, hypothèses. Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification de configuration masque les anciens résultats et invalide leur export ; le sélecteur de durée dans les résultats les recalcule immédiatement. L’export télécharge un véritable PDF de 6 à 8 pages selon la durée choisie, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
 
 Sous PowerShell, après mise à jour :
 
@@ -86,3 +86,21 @@ npm.cmd start
 ```
 
 Les préconfigurations conservent les prix déjà saisis : renseignez les prix de votre devis et le surcoût du stockage. Les caractéristiques d’entrée et de sortie ne remplacent pas une simulation horaire ; la limite réseau de 800 W des modèles STREAM n’est pas simulée dans ce moteur mensuel.
+
+## Catalogue et affiliation
+
+Éditer **[src/data/products.js](src/data/products.js)** : données uniquement, une entrée par kit, identifiant stable, caractéristiques, source et date de vérification. La logique de préremplissage est séparée dans `src/data/catalog.js`. `cycles` préremplit la durée de vie modifiable de la batterie. `capacity` est la capacité totale utilisable en kWh, pas la capacité nominale.
+
+Pour monétiser un kit, remplir son `affiliateUrl` avec le lien fourni par votre programme partenaire. Exemple de propriété à ajouter dans une entrée :
+
+```js
+affiliateUrl: 'https://votre-lien-partenaire-fourni-par-la-marque'
+```
+
+Ne pas utiliser cette URL d’illustration : coller votre véritable lien. Une valeur vide conserve `productUrl`, sans affiliation. Seules les URL HTTPS sont acceptées. Le bouton et le PDF utilisent le lien sélectionné ; un lien affilié est signalé dans l’interface et porte `rel="sponsored noopener noreferrer"`. Le lien fabricant commun peut mener à une page avec variantes : vérifier et remplacer `productUrl` pour pointer exactement vers votre offre commerciale.
+
+## Durées et sources
+
+Les cycles de batterie sont cumulés ; sa contribution cesse au seuil choisi, jusqu’au remplacement programmé éventuel. La production cesse à la durée de vie des panneaux. Ce sont des conventions économiques explicites, pas des prédictions de panne. Aucun remplacement n’est ajouté automatiquement.
+
+Sources et limites de leurs chiffres : [docs/SOURCES.md](docs/SOURCES.md). Les références réutilisables sont dans `src/data/evidence.js`, leur présentation dans `src/ui/evidence.js`.
