@@ -1,3 +1,4 @@
+import {freshState} from '../src/data/defaults.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -27,4 +28,9 @@ test('HTTP : interface, modules, routes privées et validation API',async(t)=>{
   const invalid=await fetch(base+'/api/pvgis?lat=100');
   assert.equal(invalid.status,400);assert.match((await invalid.json()).error,/Paramètre invalide/);
   assert.equal((await fetch(base,{method:'POST'})).status,405);
+  const report=await fetch(base+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(freshState())});
+  assert.equal(report.status,200);assert.equal(report.headers.get('content-type'),'application/pdf');
+  assert.equal(Buffer.from(await report.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  const badReport=await fetch(base+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  assert.equal(badReport.status,400);
 });

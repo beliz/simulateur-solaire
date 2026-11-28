@@ -1,14 +1,17 @@
+import {setupTabs} from './ui/tabs.js';
+import {reportSummary} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
 import {freshState} from './data/defaults.js';
-import {CATALOG} from './data/catalog.js';
+import {CATALOG,applyPreset} from './data/catalog.js';
 import {loadState,saveState} from './services/storage.js';
 import {fetchProduction,locationKey} from './services/pvgis.js';
 import {monthlyChart,financeChart} from './ui/charts.js';
 import {fmt,euro,energy,percent,payback} from './ui/format.js';
 
 const $=id=>document.getElementById(id);
-let state=loadState(),result=null,requestController=null;
-const numericFields=['price','capacity','solarCost','batteryCost','maintenance','batteryMaintenance','replacementYear','replacementCost'];
+let state=loadState(),result=null,requestController=null,snapshot=null;
+const tabs=setupTabs();
+const numericFields=['batteryCount','price','capacity','solarCost','batteryCost','maintenance','batteryMaintenance','replacementYear','replacementCost'];
 const percentFields=['directRate','batteryRate','efficiency','degradation','batteryFade','priceGrowth'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts','loss'];
 const form=$('project-form');
@@ -26,6 +29,8 @@ function createMonthInputs(container,prefix) {
 createMonthInputs($('consumption-months'),'cons');
 createMonthInputs($('production-months'),'prod');
 function fillInputs() {
+  $('preset').value=state.catalogId||'custom';
+  state.batteryCount ||= 1;
   $('annual').value=state.annual;
   $('profile').value=state.profile;
   $('consumption-mode').value=state.consumptionMode;
@@ -46,10 +51,11 @@ function updateVisibility() {
   $('manual-fields').hidden=pvgis;
   $('battery-fields').hidden=!enabled;
   $('battery-advanced').hidden=!enabled;
+  document.querySelectorAll('.battery-money,.battery-budget').forEach(e=>e.hidden=!enabled);
   for(const id of ['annual','profile']) $(id).disabled=monthly;
   for(let i=0;i<12;i++) {$('cons-'+i).disabled=!monthly;$('prod-'+i).disabled=pvgis;}
   for(const key of ['lat','lon','tilt','azimuth','loss']) $(key).disabled=!pvgis;
-  for(const key of ['batteryRate','capacity','efficiency','batteryCost','batteryFade','batteryMaintenance','replacementYear','replacementCost']) $(key).disabled=!enabled;
+  for(const key of ['batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','batteryMaintenance','replacementYear','replacementCost']) $(key).disabled=!enabled;
 }
 function readInputs() {
   state.annual=$('annual').valueAsNumber;
@@ -57,15 +63,16 @@ function readInputs() {
   state.consumptionMode=$('consumption-mode').value;
   state.productionMode=$('production-mode').value;
   state.batteryEnabled=$('batteryEnabled').checked;
-  for(const key of numericFields) state[key]=$(key).type==='number'?$(key).valueAsNumber:Number($(key).value);
-  for(const key of percentFields) state[key]=Number($(key).value)/100;
-  for(const key of locationFields) state.location[key]=$(key).valueAsNumber;
+  for(const key of numericFields) if(!$(key).disabled) state[key]=$(key).type==='number'?$(key).valueAsNumber:Number($(key).value);
+  for(const key of percentFields) if(!$(key).disabled) state[key]=Number($(key).value)/100;
+  for(const key of locationFields) if(!$(key).disabled) state.location[key]=$(key).valueAsNumber;
   state.consumption=state.consumptionMode==='annual'?distributeAnnual(state.annual,state.profile):
     MONTHS.map((_,i)=>$('cons-'+i).valueAsNumber);
   if(state.productionMode==='manual') state.production=MONTHS.map((_,i)=>$('prod-'+i).valueAsNumber);
 }
 function unavailable(message) {
-  result=null;
+  result=null;snapshot=null;
+  $('simulation-results').hidden=true;
   $('validation').textContent=message;$('validation').hidden=false;
   $('results-content').hidden=true;
 }
@@ -74,6 +81,9 @@ function metric(label,value,detail,featured=false) {
 }
 function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
+  const summary=reportSummary(state,result);
+  $('scenario-summary').innerHTML='<div><small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div><small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div><small>Stockage utilisable</small><strong>'+(summary.batteryCount?summary.batteryCount+' batterie(s) · '+fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div><small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div>';
+  const note=document.createElement('p');note.className='summary-note';note.textContent=summary.kit+' · Taux demandé : '+percent(summary.requestedRate)+' ('+percent(state.directRate)+' en direct'+(state.batteryEnabled?' + '+percent(state.batteryRate)+' via batterie':'')+'). Taux retenu après plafonnement : '+percent(summary.actualRate)+'.';$('scenario-summary').append(note);
   const gross=(t.direct+t.battery)*state.price;
   $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année, avant entretien',true)+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile')+
@@ -108,7 +118,8 @@ function renderResults() {
   $('assumptions').textContent=source+'. Production : '+energy(t.production)+'. Consommation : '+energy(t.consumption)+'. Prix du kWh : '+fmt(state.price,3)+' €. Évolution annuelle du tarif : '+percent(state.priceGrowth)+
     '. Dégradation solaire : '+percent(state.degradation)+'/an. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité de batterie sert à calculer les cycles équivalents, pas à garantir le taux choisi. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
 }
-function refresh() {
+function refresh(calculate=false) {
+  if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;}
   updateVisibility();
   try {
     const invalid=[...form.querySelectorAll('input,select')].find(el=>!el.disabled&&!el.checkValidity());
@@ -131,21 +142,34 @@ function refresh() {
     const badge=$('source-badge');
     badge.classList.toggle('verified',state.productionMode==='pvgis' && state.productionSource?.key===locationKey(state.location));
     badge.textContent=state.productionMode==='pvgis'?'Estimation PVGIS':state.manualEdited?'Production saisie':'Données d’exemple';
+    const preset=CATALOG.find(p=>p.id===state.catalogId);
+    const description=$('preset-description');description.replaceChildren();
+    $('battery-specs').textContent='Capacité totale utilisable pour l’ensemble des batteries.';
+    if(preset?.source){
+      const note=document.createElement('p');note.textContent=preset.model+' · '+preset.batteryCount+' batterie(s) · '+fmt(preset.nominalUnitKWh*preset.batteryCount,2)+' kWh nominaux. Capacité utilisable préremplie à 90 % du nominal : hypothèse modifiable. Prix conservés : renseignez votre devis.';
+      const link=document.createElement('a');link.href=preset.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Fiche EcoFlow · vérifiée le 28/11/2026';description.append(note,link);
+      $('battery-specs').textContent='LFP · 6 000 cycles annoncés à 70 % de capacité restante. Rendement et vieillissement : hypothèses de calcul, pas garanties constructeur. Limite réseau 800 W non simulée par le bilan mensuel.';
+    }
     $('save-state').textContent=saveState(state)?'Sauvegarde sur cet appareil':'Sauvegarde locale indisponible';
     if(state.productionMode==='pvgis' && (!state.productionSource || state.productionSource.key!==locationKey(state.location))) {
       $('production-status').textContent='Cliquez sur « Calculer la production PVGIS » pour ces paramètres.';
-      return unavailable('La production doit être calculée pour les paramètres actuels. Aucun ancien résultat n’est réutilisé.');
+      if(calculate) return unavailable('La production doit être calculée pour les paramètres actuels.');
+      return true;
     }
     if(state.productionMode==='pvgis') state.production=[...state.productionSource.monthly];
-    result=simulate(state);
+    $('validation').hidden=true;
+    if(!calculate) return true;
+    result=simulate(state);snapshot=structuredClone(state);
+    $('simulation-results').hidden=false;
     $('validation').hidden=true;$('results-content').hidden=false;
     renderResults();
+    return true;
   } catch(error) {unavailable(error.message);}
 }
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
   if(event.target.id.startsWith('prod-')) state.manualEdited=true;
-  if(locationFields.includes(event.target.id)) $('preset').value='custom';
+  if(['panelCount','panelWatts','capacity','batteryCount'].includes(event.target.id)){state.catalogId='custom';$('preset').value='custom';}
   refresh();
 });
 form.addEventListener('change',event=>{
@@ -155,18 +179,13 @@ form.addEventListener('change',event=>{
   }
   if(id==='consumption-mode' && event.target.value==='annual') $('annual').value=Math.round(sum(state.consumption));
   if(id==='preset') {
-    const preset=CATALOG.find(p=>p.id===event.target.value);
-    if(preset?.location) {
-      state.location={...state.location,...preset.location};
-      for(const key of ['solarCost','capacity','batteryCost']) state[key]=preset[key];
-      state.productionMode='pvgis';fillInputs();
-    }
+    state=applyPreset(state,event.target.value);fillInputs();
   }
   refresh();
 });
-$('fetch-pvgis').addEventListener('click',async()=>{
+async function updateProduction(){
   refresh();
-  if(!form.checkValidity()) {form.reportValidity();return;}
+  if(!validateForm()) return false;
   requestController?.abort();requestController=new AbortController();
   const location={...state.location},requestedKey=locationKey(location);
   $('fetch-pvgis').disabled=true;$('fetch-pvgis').textContent='Calcul en cours…';
@@ -179,11 +198,12 @@ $('fetch-pvgis').addEventListener('click',async()=>{
     state.production=data.monthly;state.productionSource=data;state.manualEdited=true;
     data.monthly.forEach((v,i)=>$('prod-'+i).value=Number(v.toFixed(2)));
     $('production-status').textContent='PVGIS : '+energy(sum(data.monthly))+'/an. Moyennes climatiques, pas prévision météo.';
-    refresh();
+    refresh();return true;
   } catch(error) {
     if(error.name!=='AbortError') $('production-status').textContent=error.message;
   } finally {$('fetch-pvgis').disabled=false;$('fetch-pvgis').textContent='Calculer la production PVGIS';}
-});
+}
+$('fetch-pvgis').addEventListener('click',updateProduction);
 $('reset').addEventListener('click',()=>{
   if(!window.confirm('Réinitialiser les paramètres et remplacer votre scénario enregistré par les valeurs d’exemple ?')) return;
   requestController?.abort();state=freshState();$('preset').value='custom';$('production-status').textContent='';fillInputs();refresh();
@@ -201,5 +221,31 @@ $('export').addEventListener('click',()=>{
     ...result.rows.map(r=>[r.year,...['solarSaving','batterySaving','replacement','solar','combined'].map(k=>r[k].toFixed(2).replace('.',','))])];
   const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='simulation-solaire.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+function validateForm(){
+  const invalid=[...form.querySelectorAll('input,select')].find(e=>!e.disabled&&!e.checkValidity());
+  if(invalid){tabs.reveal(invalid);invalid.reportValidity();return false;}return true;
+}
+$('calculate').addEventListener('click',async()=>{
+  if(!validateForm() || !refresh()) return;
+  $('calculate').disabled=true;$('calculate').textContent='Calcul en cours…';
+  try{
+    if(state.productionMode==='pvgis' && state.productionSource?.key!==locationKey(state.location)){
+      if(!await updateProduction()) return;
+    }
+    if(refresh(true)) $('simulation-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+  }finally{$('calculate').disabled=false;$('calculate').textContent='Lancer la simulation';}
+});
+$('download-pdf').addEventListener('click',async()=>{
+  if(!snapshot || !result) return;
+  const config=structuredClone(snapshot);
+  $('download-pdf').disabled=true;$('pdf-status').textContent='Préparation du PDF…';
+  try{
+    const response=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
+    if(!response.ok){const error=await response.json();throw Error(error.error||'Export indisponible');}
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='simulation-solaire.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    $('pdf-status').textContent='PDF téléchargé.';
+  }catch(error){$('pdf-status').textContent=error.message;}finally{$('download-pdf').disabled=false;}
 });
 fillInputs();refresh();

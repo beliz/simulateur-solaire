@@ -1,3 +1,4 @@
+import {generateReport} from './report.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -12,9 +13,22 @@ function send(res,status,body,type='application/json; charset=utf-8') {
   res.end(typeof body==='string'||Buffer.isBuffer(body)?body:JSON.stringify(body));
 }
 export const server=createServer(async(req,res)=>{
-  if(req.method!=='GET') return send(res,405,{error:'Méthode non autorisée'});
+
   let url;
   try{url=new URL(req.url,'http://localhost');}catch{return send(res,400,{error:'URL invalide'});}
+  if(url.pathname==='/api/report' && req.method==='POST') {
+    if(!req.headers['content-type']?.startsWith('application/json')) return send(res,415,{error:'JSON requis'});
+    if(req.headers['sec-fetch-site']==='cross-site') return send(res,403,{error:'Origine non autorisée'});
+    try {
+      let size=0;const chunks=[];
+      for await(const chunk of req){size+=chunk.length;if(size>65536){send(res,413,{error:'Configuration trop volumineuse'});return;}chunks.push(chunk);}
+      const config=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const pdf=await generateReport(config);
+      res.setHeader('Content-Disposition','attachment; filename="simulation-solaire.pdf"');
+      return send(res,200,pdf,'application/pdf');
+    }catch(error){return send(res,400,{error:'Export PDF : '+error.message});}
+  }
+  if(req.method!=='GET') return send(res,405,{error:'Méthode non autorisée'});
   if(url.pathname==='/api/pvgis') {
     const now=Date.now();
     // Direct peer only; do not blindly trust X-Forwarded-For.

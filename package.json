@@ -1,6 +1,6 @@
 {
   "name": "simulateur-solaire",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,11 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test",
-    "check": "node --check server/index.js && node --check src/app.js && node --check src/domain/simulation.js"
+    "check": "node --check server/index.js && node --check src/app.js && node --check src/domain/simulation.js",
+    "dev": "node server/dev.js"
   },
-  "description": "Simulateur pédagogique d’autoconsommation solaire avec ou sans batterie"
+  "description": "Simulateur pédagogique d’autoconsommation solaire avec ou sans batterie",
+  "dependencies": {
+    "pdfkit": "^0.21.0"
+  }
 }

@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateReport,validateReport} from '../server/report.js';
+import {freshState} from '../src/data/defaults.js';
+import {applyPreset,CATALOG} from '../src/data/catalog.js';
+import {simulate} from '../src/domain/simulation.js';
+import {reportSummary} from '../src/domain/report.js';
+
+test('Chaque kit est sourcé, préremplit sa capacité et préserve le budget utilisateur',()=>{
+  for(const p of CATALOG.filter(p=>p.source)){
+    const c=applyPreset({...freshState(),solarCost:876,batteryCost:543},p.id);
+    assert.equal(c.solarCost,876);assert.equal(c.batteryCost,543);
+    assert.equal(c.productionSource,null);assert.equal(c.productionMode,'pvgis');
+    assert.equal(c.location.panelCount,p.location.panelCount);
+    assert.ok(Math.abs(c.capacity-p.nominalUnitKWh*p.batteryCount*p.usableFraction)<1e-10);
+  }
+});
+test('Le récapitulatif utilise le taux réellement retenu et les unités énergétiques',()=>{
+  const c={...freshState(),consumption:Array(12).fill(1)};
+  const s=reportSummary(c,simulate(c));
+  assert.equal(s.annualConsumption,12);assert.equal(s.peakWatts,3200);
+  assert.ok(s.actualRate<s.requestedRate);
+});
+test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
+  for(const batteryEnabled of [true,false]){
+    const pdf=await generateReport({...freshState(),batteryEnabled});
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+    assert.match(pdf.toString('latin1'),/\/Count 5\b/);
+    assert.match(pdf.toString('latin1'),/FontFile2/);
+    assert.ok(pdf.length>15000);
+  }
+});
+test('Un rapport refuse les données invalides ou un PVGIS périmé',()=>{
+  assert.throws(()=>validateReport({...freshState(),batteryCount:0}));
+  assert.throws(()=>validateReport({...freshState(),productionMode:'pvgis'}));
+  assert.throws(()=>validateReport({...freshState(),location:{...freshState().location,lat:200}}));
+});

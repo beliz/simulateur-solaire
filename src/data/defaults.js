@@ -1,7 +1,7 @@
 import {distributeAnnual} from '../domain/simulation.js';
 export const SCHEMA_VERSION=1;
 export const DEFAULT_STATE={
-  version:SCHEMA_VERSION,annual:6000,profile:'electric',consumptionMode:'annual',
+  version:SCHEMA_VERSION,batteryCount:1,catalogId:'custom',annual:6000,profile:'electric',consumptionMode:'annual',
   consumption:distributeAnnual(6000,'electric'),
   productionMode:'manual',
   // Illustrative monthly distribution, explicitly labelled; NOT a PVGIS result.

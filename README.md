@@ -1,14 +1,15 @@
 # Clair solaire — simulateur d’autoconsommation
 
-Première version d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et énergie utile restituée par la batterie. Interface en français, responsive, thème clair.
+Version 0.2 d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et énergie utile restituée par la batterie. Interface en français, responsive, thème clair.
 
 ## Démarrer
 
-Node.js **22 ou supérieur**, aucune dépendance à installer :
+Node.js **22 ou supérieur**, avec PDFKit pour l’export PDF :
 
 ```sh
 git clone https://github.com/beliz/simulateur-solaire.git
 cd simulateur-solaire
+npm ci
 npm start
 ```
 
@@ -31,7 +32,7 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Comparaison panneaux seuls / panneaux + batterie / rentabilité marginale du stockage.
 - Projection sur dix ans : prix du kWh, dégradation, entretien, remplacement facultatif.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
-- Configurations d’exemple éditables ; **aucune référence constructeur inventée**.
+- Trois kits EcoFlow sourcés : STREAM Pro 900 Wc, STREAM Ultra 1 800 Wc et STREAM Ultra + AC Pro 1 800 Wc. Capacité utilisable estimée à 90 % du nominal ; prix et rendement à vérifier par l’utilisateur.
 - Tests du domaine et validation des paramètres PVGIS.
 
 Les données initiales et prix sont des **exemples**, pas une proposition commerciale ni une estimation pour l’adresse de l’utilisateur. En mode manuel, changer les panneaux ne modifie pas la production saisie. En mode PVGIS, tout changement pertinent invalide le résultat jusqu’au nouveau calcul. Aucune production de remplacement silencieuse en cas d’erreur API.
@@ -52,7 +53,7 @@ Le moteur utilise des objets simples et des tableaux de douze kWh mensuels. Il p
 
 ## Confidentialité
 
-Pas de compte, pas d’analytics. Un scénario est enregistré dans localStorage du navigateur ; le bouton Réinitialiser le remplace par les valeurs d’exemple. Les coordonnées et caractéristiques photovoltaïques sont envoyées au serveur puis au service PVGIS uniquement lors du clic de calcul. Les données de consommation ne sont pas envoyées. Le lien GitHub est externe.
+Pas de compte, pas d’analytics. Un scénario est enregistré dans localStorage du navigateur ; le bouton Réinitialiser le remplace par les valeurs d’exemple. Les coordonnées et caractéristiques photovoltaïques sont envoyées au serveur puis au service PVGIS uniquement lors du clic de calcul. Lors de l’export PDF, le scénario est transmis au serveur de cette application uniquement pour générer le rapport, sans conservation ni transmission à EcoFlow ou PVGIS. Le lien GitHub est externe.
 
 ## Limites assumées
 
@@ -71,3 +72,17 @@ Données et calculs : Commission européenne, Joint Research Centre. Le modèle 
 ## Vérification
 
 Les tests Node sont fournis via npm test. Un environnement Node et une vérification visuelle navigateur sont nécessaires avant de considérer une version prête pour un déploiement public. L’intégration réelle PVGIS doit également être essayée dans l’environnement d’hébergement.
+
+## Interface et PDF (v0.2)
+
+Quatre onglets à grandes icônes : situation, panneaux, batterie, hypothèses. Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification masque les anciens résultats et invalide leur export. L’export télécharge un véritable PDF de cinq pages, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
+
+Sous PowerShell, après mise à jour :
+
+```powershell
+git pull
+npm.cmd ci
+npm.cmd start
+```
+
+Les préconfigurations conservent les prix déjà saisis : renseignez les prix de votre devis et le surcoût du stockage. Les caractéristiques d’entrée et de sortie ne remplacent pas une simulation horaire ; la limite réseau de 800 W des modèles STREAM n’est pas simulée dans ce moteur mensuel.

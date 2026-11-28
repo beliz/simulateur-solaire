@@ -1,0 +1,114 @@
+import {fileURLToPath} from 'node:url';
+import PDFDocument from 'pdfkit';
+import {simulate,MONTHS} from '../src/domain/simulation.js';
+import {reportSummary} from '../src/domain/report.js';
+import {CATALOG} from '../src/data/catalog.js';
+import {parsePvgisParams} from './pvgis.js';
+import {locationKey} from '../src/services/pvgis.js';
+const ink='#202d35',green='#19766b',muted='#63727c',gold='#956b25',purple='#7d6ac8';
+const f=(n,d=0)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n).replace(/[\u202f\u00a0]/g,' ');
+const euro=n=>f(n)+' €',kwh=n=>f(n,1)+' kWh',pct=n=>f(n*100,1)+' %';
+const payback=n=>n===null?'Non amorti sur 10 ans':n===0?'Immédiat':f(n,1)+' ans';
+export function validateReport(c){
+  simulate(c);
+  if(!c.location) throw Error('Configuration des panneaux manquante.');
+  parsePvgisParams(new URLSearchParams(c.location));
+  if(!Number.isInteger(c.batteryCount)||c.batteryCount<1||c.batteryCount>100) throw Error('Nombre de batteries invalide.');
+  if(!['manual','pvgis'].includes(c.productionMode))throw Error('Source de production invalide.');
+  if(c.productionMode==='pvgis' && (c.productionSource?.key!==locationKey(c.location)||!Array.isArray(c.productionSource.monthly)||c.production.some((v,i)=>v!==c.productionSource.monthly[i])))throw Error('Résultat PVGIS obsolète. Relancez la simulation.');
+  return c;
+}
+export async function generateReport(config){
+  const c=validateReport(config),r=simulate(c),s=reportSummary(c,r),t=r.firstYear.totals;
+  const doc=new PDFDocument({size:'A4',margin:42,bufferPages:true,info:{Title:'Simulation de rentabilité solaire',Author:'Clair solaire'}});
+  doc.registerFont('Body',fileURLToPath(new URL('./fonts/DejaVuSans.ttf',import.meta.url)));
+  const chunks=[];const done=new Promise((resolve,reject)=>{doc.on('data',b=>chunks.push(b));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
+  const text=(str,x,y,size=10,color=ink,width=510)=>{doc.font('Body').fontSize(size).fillColor(color).text(String(str).replace(/[\u202f\u00a0]/g,' '),x,y,{width,lineGap:3});};
+  const title=(str)=>{text('CLAIR SOLAIRE / SIMULATION',42,35,9,green);text(str,42,68,23);doc.moveTo(42,str.includes('\n')?122:106).lineTo(553,str.includes('\n')?122:106).strokeColor('#dce5e3').lineWidth(1).stroke();};
+  const section=(str,y,color=green)=>text(str,42,y,13,color);
+  const row=(label,value,y,color=ink)=>{text(label,48,y,9,muted,268);text(value,323,y,10,color,222);};
+  function chart(monthly,y0,height=190){
+    const left=77,right=541,bottom=y0+height;
+    const values=monthly?r.firstYear.months.flatMap(m=>[m.production,m.consumption]):r.rows.flatMap(v=>c.batteryEnabled?[v.solar,v.combined]:[v.solar]);
+    const low=monthly?0:Math.min(0,...values),high=Math.max(1,...values)*1.12;
+    const y=v=>bottom-(v-low)/(high-low)*height;
+    for(let i=0;i<=4;i++){const v=low+(high-low)*i/4;doc.moveTo(left,y(v)).lineTo(right,y(v)).strokeColor('#e3e9e8').lineWidth(.5).stroke();text(f(v),35,y(v)-4,8,muted,37);}
+    if(monthly){
+      const dx=(right-left)/12;
+      r.firstYear.months.forEach((m,i)=>{let base=0;for(const [key,color] of [['direct','#d69b24'],['battery',purple],['grid','#b5c4d1']]){doc.rect(left+i*dx+9,y(base+m[key]),18,(m[key]/(high-low))*height).fill(color);base+=m[key];}text(MONTHS[i],left+i*dx,bottom+9,8,muted,dx);});
+      r.firstYear.months.forEach((m,i)=>{const x=left+(i+.5)*dx;if(i===0)doc.moveTo(x,y(m.production));else doc.lineTo(x,y(m.production));});doc.strokeColor(green).lineWidth(2).stroke();
+    }else{
+      for(const key of c.batteryEnabled?['solar','combined']:['solar']){r.rows.forEach((v,i)=>{const x=left+i*(right-left)/10;if(i===0)doc.moveTo(x,y(v[key]));else doc.lineTo(x,y(v[key]));});doc.strokeColor(key==='solar'?green:purple).lineWidth(2).stroke();}
+      r.rows.forEach(v=>text(v.year,left+v.year*(right-left)/10-3,bottom+9,8,muted,25));
+      if(low<0){doc.moveTo(left,y(0)).lineTo(right,y(0)).dash(3).strokeColor('#8c9e99').lineWidth(.6).stroke().undash();}
+    }
+  }
+  function table(headers,rows,y,widths){
+    const xs=[42];widths.forEach(w=>xs.push(xs.at(-1)+w));
+    doc.rect(42,y,511,34).fill('#edf4f1');headers.forEach((h,i)=>text(h,xs[i]+5,y+7,8,green,widths[i]-8));y+=34;
+    for(const values of rows){values.forEach((v,i)=>text(v,xs[i]+5,y+8,8,ink,widths[i]-8));doc.moveTo(42,y+27).lineTo(553,y+27).strokeColor('#e3e9e8').lineWidth(.5).stroke();y+=28;}
+  }
+  title('Les panneaux solaires,\nc’est vraiment rentable ?');
+  text('Rapport du '+new Date().toLocaleDateString('fr-FR')+' · '+s.kit,42,137,10,muted);
+  const source=c.productionMode==='pvgis'?'Production estimée par PVGIS':c.manualEdited?'Production saisie manuellement':'DONNÉES D’EXEMPLE - à remplacer pour votre projet';
+  text(source,42,162,10,gold);
+  doc.roundedRect(42,194,511,112,10).fill('#edf6f2');
+  row('Consommation annuelle',kwh(s.annualConsumption)+'/an',210);
+  row('Puissance photovoltaïque',f(s.peakWatts)+' Wc',232);
+  row('Stockage utilisable',s.batteryCount?s.batteryCount+' batterie(s), '+kwh(s.capacity):'Sans batterie',254);
+  row('Autoconsommation utile retenue',pct(s.actualRate)+' (demandée : '+pct(s.requestedRate)+')',276);
+  section('Résultats de la première année',329);
+  row('Économies d’électricité avant entretien',euro(r.firstYear.useful*c.price),356,green);
+  row('Besoins couverts par le solaire',pct(r.firstYear.autonomy),379);
+  row('Électricité achetée au réseau',kwh(t.grid),402);
+  section('Consommation et production mensuelles',449);
+  chart(true,481,175);
+  text('Or : direct   /   Violet : batterie   /   Gris : réseau   /   Courbe verte : production',42,690,9,muted);
+  text('Les barres représentent la consommation. Le bilan est calculé mois par mois à partir des taux choisis ; il ne prédit pas les usages heure par heure.',42,716,9,muted);
+
+  doc.addPage();title('Configuration et hypothèses');
+  section('Installation et usages',130);
+  const specs=[
+    ['Mode de consommation',c.consumptionMode==='monthly'?'Saisie des 12 mois':c.profile==='electric'?'Annuel, profil chauffage électrique / PAC':'Annuel, profil sans chauffage électrique'],
+    ['Panneaux',c.location.panelCount+' × '+f(c.location.panelWatts)+' Wc'],
+    ['Localisation GPS',f(c.location.lat,5)+' / '+f(c.location.lon,5)+(c.productionMode==='manual'?' (non utilisée en mode manuel)':'')],
+    ['Orientation / inclinaison',f(c.location.azimuth)+'° depuis le nord / '+f(c.location.tilt)+'°'],
+    ['Pertes globales PVGIS',pct(c.location.loss/100)+(c.productionMode==='manual'?' (non appliquées à la saisie)':'')],
+    ['Taux direct demandé / retenu',pct(c.directRate)+' / '+pct(r.firstYear.directRate)],
+    ['Taux batterie demandé / retenu',pct(c.batteryEnabled?c.batteryRate:0)+' / '+pct(r.firstYear.batteryRate)],
+    ['Batteries / capacité utilisable',s.batteryCount?s.batteryCount+' / '+kwh(c.capacity):'Sans batterie'],
+    ['Rendement aller-retour',c.batteryEnabled?pct(c.efficiency):'Sans objet'],
+    ['Sollicitation annuelle',c.batteryEnabled?f(r.firstYear.cycles,1)+' cycles équivalents':'Sans objet'],
+    ['Baisse de production / capacité par an',pct(c.degradation)+' / '+(c.batteryEnabled?pct(c.batteryFade):'sans objet')],
+  ];specs.forEach((v,i)=>row(...v,159+i*30));
+  doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
+  const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],['Panneaux, onduleur et pose',euro(c.solarCost)],['Surcoût batterie',euro(c.batteryEnabled?c.batteryCost:0)],['Entretien annuel panneaux / batterie',euro(c.maintenance)+' / '+euro(c.batteryEnabled?c.batteryMaintenance:0)],['Remplacement batterie',c.batteryEnabled&&c.replacementYear?'Début année '+c.replacementYear+' : '+euro(c.replacementCost):'Aucun sur 10 ans']];
+  money.forEach((v,i)=>row(...v,546+i*30,gold));
+
+  doc.addPage();title('Bilan énergétique détaillé');
+  text('Première année · toutes les quantités en kWh',42,128,10,muted);
+  const fields=['consumption','production','direct','battery','charge','losses','unused','grid'];
+  const rows=r.firstYear.months.map((m,i)=>[MONTHS[i],...fields.map(k=>f(m[k],1))]);rows.push(['Total',...fields.map(k=>f(t[k],1))]);
+  table(['Mois','Conso.','Prod.','Direct','Batterie\nutile','Charge','Pertes','Surplus','Réseau'],rows,155,[43,59,59,59,59,58,58,58,58]);
+  section('Lecture du bilan',584);
+  text('Production = consommation directe + énergie restituée par la batterie + pertes de stockage + surplus non valorisé.\nConsommation = solaire direct + énergie restituée par la batterie + achats au réseau.\nLa charge de la batterie inclut les pertes ; seule l’énergie restituée fait économiser de l’électricité.',42,614,10,muted);
+  if(r.notices.length) text(r.notices.join('\n'),42,700,9,gold);
+
+  doc.addPage();title('Rentabilité sur dix ans');
+  text('Bilan cumulé en euros · vert : panneaux seuls · violet : avec batterie',42,125,9,muted);
+  chart(false,157,143);
+  table(['Année','Économie\ndirecte','Économie\nbatterie','Rempla-\ncement','Cumul\npanneaux','Cumul avec\nbatterie'],r.rows.map(v=>[v.year,...['solarSaving','batterySaving','replacement','solar','combined'].map(k=>f(v[k],1))]),335,[46,93,93,93,93,93]);
+  text('Amortissement panneaux : '+payback(r.payback.solar)+'\nAvec batterie : '+payback(r.payback.combined)+' · Batterie seule : '+payback(r.payback.incremental),42,697,10,green);
+
+  doc.addPage();title('Méthode et provenance');
+  section('Hypothèses du modèle',133);
+  text('Les taux sont rapportés à la production solaire et appliqués chaque mois. Les flux sont plafonnés par les besoins et le surplus disponible. La capacité de batterie sert à exprimer les cycles équivalents ; elle ne garantit pas que le taux demandé soit réalisable.\n\nLe prix d’achat est déduit en année zéro. Les économies annuelles tiennent compte du prix du kWh, du vieillissement et des frais renseignés. Les consommations restent constantes. Le remplacement éventuel restaure la capacité au début de son année et son coût est comptabilisé dans cette année.\n\nL’amortissement correspond au premier franchissement de zéro, interpolé entre deux bilans annuels. Un remplacement ultérieur peut ramener le bilan en négatif. Les montants ne sont pas actualisés. Aucun revenu de revente, recharge depuis le réseau, financement ou baisse d’abonnement n’est pris en compte.\n\nLe modèle mensuel ne simule ni la puissance maximale instantanée, ni les limites d’injection, ni l’état de charge horaire. Il ne tient pas compte des arbres et bâtiments proches.',42,164,11,muted);
+  section('Provenance de la production',493);
+  text(source+(c.productionMode==='pvgis'?'\nPVGIS 5.3, calcul récupéré le '+String(c.productionSource.retrievedAt).slice(0,10):'\nLes valeurs mensuelles saisies sont reproduites dans le bilan énergétique.'),42,523,10,muted);
+  const preset=CATALOG.find(p=>p.id===c.catalogId);
+  if(preset?.source){section('Préconfiguration EcoFlow',589);text(preset.label+'\nCaractéristiques vérifiées le '+preset.verifiedAt+'. Capacité nominale : '+kwh(preset.nominalUnitKWh*preset.batteryCount)+'. Hypothèse de capacité utilisable : 90 % du nominal. Rendement et prix non certifiés par EcoFlow.\n'+preset.source,42,618,10,muted);}
+  text('Version du modèle : 0.2 · https://github.com/beliz/simulateur-solaire',42,747,8,muted);
+  const range=doc.bufferedPageRange();
+  for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Clair solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
+  doc.end();return done;
+}

@@ -1,78 +1,68 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Estimez les économies de votre installation solaire et comparez avec ou sans batterie.">
-<title>Clair solaire — Simulateur d’autoconsommation</title>
-<link rel="stylesheet" href="/src/styles.css">
-<script type="module" src="/src/app.js"></script>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="Estimez les économies de votre installation solaire et comparez avec ou sans batterie." name="description"/>
+<title>Les panneaux solaires, c'est vraiment rentable ?</title>
+<link href="/src/styles.css" rel="stylesheet"/>
+<script src="/src/app.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#parameters">Aller aux paramètres</a>
-<header class="topbar"><a class="brand" href="/" aria-label="Clair solaire, accueil"><span class="sun-mark" aria-hidden="true">☀</span> clair<span>solaire</span></a><span class="version">Simulateur · première version</span><button class="quiet" id="reset" type="button">Réinitialiser</button></header>
+<header class="topbar"><a aria-label="Clair solaire, accueil" class="brand" href="/"><span aria-hidden="true" class="sun-mark">☀</span> clair<span>solaire</span></a><span class="version">Simulateur solaire</span><button class="quiet" id="reset" type="button">Réinitialiser</button></header>
 <main>
-<section class="intro"><div><p class="eyebrow">VOTRE ÉNERGIE, EN CLAIR</p><h1>Le solaire, est-ce rentable<br>pour <em>vous</em> ?</h1><p>Explorez votre projet. Ajustez vos usages. Comparez les économies, avec ou sans batterie.</p></div><aside class="intro-note"><span aria-hidden="true">↗</span><p>Des hypothèses visibles.<br>Des résultats qui s’expliquent.</p><small>Aucune revente du surplus</small></aside></section>
+<section class="intro"><div><h1>Les panneaux solaires,<br/>c’est vraiment rentable ?</h1><p>Renseignez votre consommation, choisissez vos panneaux et ajustez votre autoconsommation. Comparez les économies avec ou sans batterie et estimez le temps nécessaire pour amortir votre installation.</p></div></section>
 <div class="workspace">
-<aside class="parameters" id="parameters">
-<div class="panel-head"><h2>Votre projet</h2><span id="save-state" class="subtle">Sauvegarde sur cet appareil</span></div>
+<section class="parameters" id="parameters"><div aria-label="Configuration de votre installation" class="config-tabs" role="tablist"><button aria-controls="panel-situation" aria-selected="true" id="tab-situation" role="tab" tabindex="0" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-8h6v8"></path></svg><span>Ma situation</span></button><button aria-controls="panel-panels" aria-selected="false" id="tab-panels" role="tab" tabindex="-1" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M5 4h14l3 13H2L5 4ZM9 4 8 17M15 4l1 13M4 10h16M12 17v4M7 21h10"></path></svg><span>Mes panneaux</span></button><button aria-controls="panel-battery" aria-selected="false" id="tab-battery" role="tab" tabindex="-1" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><rect height="12" rx="2" width="18" x="2" y="6"></rect><path d="M22 10v4M7 10v4M11 10v4M15 10v4"></path></svg><span>Ma batterie</span></button><button aria-controls="panel-assumptions" aria-selected="false" id="tab-assumptions" role="tab" tabindex="-1" type="button"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path><circle cx="8" cy="6" r="2"></circle><circle cx="16" cy="12" r="2"></circle><circle cx="10" cy="18" r="2"></circle></svg><span>Mes hypothèses</span></button></div>
 <form id="project-form">
-<details open class="form-section"><summary><span class="section-icon" aria-hidden="true">⌂</span> Votre consommation</summary><div class="section-body">
+<section aria-labelledby="tab-situation" class="config-panel" id="panel-situation" role="tabpanel"><h2>Ma situation</h2><div class="section-body"><div class="technical-panel">
 <label for="consumption-mode">Comment souhaitez-vous la renseigner ?</label><select id="consumption-mode"><option value="annual">Consommation annuelle</option><option value="monthly">Mes 12 consommations mensuelles</option></select>
-<div id="annual-fields"><label for="annual">Consommation annuelle <span>kWh/an</span></label><input id="annual" type="number" required min="0" max="10000000" step="any" value="6000">
+<div id="annual-fields"><label for="annual">Consommation annuelle <span>kWh/an</span></label><input id="annual" max="10000000" min="0" required="" step="any" type="number" value="6000"/>
 <label for="profile">Répartition dans l’année</label><select id="profile"><option value="electric">Avec chauffage électrique / PAC</option><option value="balanced">Sans chauffage électrique</option></select><p class="hint">Profil indicatif, pas une mesure de vos usages. Passez en saisie mensuelle pour l’ajuster.</p></div>
-<div id="consumption-months" class="month-inputs" hidden></div><p id="consumption-total" class="hint"></p>
-<label for="price">Prix de l’électricité achetée <span>€/kWh TTC</span></label><input id="price" type="number" required min="0" max="10" step="any"><p class="hint">Exemple modifiable, pas un tarif fournisseur. Abonnement exclu. Utilisez un prix moyen si vous avez plusieurs tarifs.</p>
-</div></details>
-<details open class="form-section"><summary><span class="section-icon" aria-hidden="true">☀</span> Vos panneaux</summary><div class="section-body">
-<label for="preset">Point de départ</label><select id="preset"></select><p class="hint">Configurations illustratives, sans marque. Tous les paramètres restent modifiables.</p>
-<div class="field-pair"><div><label for="panelCount">Panneaux <span>nombre</span></label><input id="panelCount" type="number" required min="1" max="1000" step="1"></div><div><label for="panelWatts">Puissance unitaire <span>Wc</span></label><input id="panelWatts" type="number" required min="1" max="1000" step="any"></div></div>
-<p id="peak-power" class="inline-value"></p>
+<div class="month-inputs" hidden="" id="consumption-months"></div><p class="hint" id="consumption-total"></p>
+<label for="directRate">Consommée directement <output for="directRate" id="directRate-value"></output></label><input id="directRate" max="100" min="0" step="1" type="range"/><div class="range-ends"><span>0 %</span><span>100 %</span></div><p class="hint">Part de votre production utilisée par vos appareils au moment où les panneaux produisent.</p>
+</div><div class="money-panel"><h3>Budget et tarifs</h3><label for="price">Prix de l’électricité achetée <span>€/kWh TTC</span></label><input id="price" max="10" min="0" required="" step="any" type="number"/><p class="hint">Exemple modifiable, pas un tarif fournisseur. Abonnement exclu. Utilisez un prix moyen si vous avez plusieurs tarifs.</p></div></div></section>
+<section aria-labelledby="tab-panels" class="config-panel" hidden="" id="panel-panels" role="tabpanel"><h2>Mes panneaux</h2><div class="section-body"><div class="technical-panel">
+<label for="preset">Point de départ</label><select id="preset"></select><div class="hint" id="preset-description"></div><p class="hint">Choisissez un kit EcoFlow ou composez votre installation.</p>
+<div class="field-pair"><div><label for="panelCount">Panneaux <span>nombre</span></label><input id="panelCount" max="1000" min="1" required="" step="1" type="number"/></div><div><label for="panelWatts">Puissance unitaire <span>Wc</span></label><input id="panelWatts" max="1000" min="1" required="" step="any" type="number"/></div></div>
+<p class="inline-value" id="peak-power"></p>
 <label for="production-mode">Production solaire</label><select id="production-mode"><option value="manual">Saisir une production mensuelle</option><option value="pvgis">Estimer avec PVGIS</option></select>
-<div id="pvgis-fields" hidden>
-<div class="field-pair"><div><label for="lat">Latitude <span>°</span></label><input id="lat" type="number" required min="-90" max="90" step="any"></div><div><label for="lon">Longitude <span>°</span></label><input id="lon" type="number" required min="-180" max="180" step="any"></div></div>
+<div hidden="" id="pvgis-fields">
+<div class="field-pair"><div><label for="lat">Latitude <span>°</span></label><input id="lat" max="90" min="-90" required="" step="any" type="number"/></div><div><label for="lon">Longitude <span>°</span></label><input id="lon" max="180" min="-180" required="" step="any" type="number"/></div></div>
 <p class="hint">Coordonnées GPS du projet. La carte interactive sera ajoutée dans une prochaine version.</p>
-<label for="azimuth">Orientation <output id="azimuth-value" for="azimuth"></output></label><input id="azimuth" type="range" min="0" max="360" step="1"><div class="range-ends"><span>Nord</span><span>Sud</span><span>Nord</span></div>
-<label for="tilt">Inclinaison <output id="tilt-value" for="tilt"></output></label><input id="tilt" type="range" min="0" max="90" step="1"><div class="range-ends"><span>À plat</span><span>Vertical</span></div>
-<label for="loss">Pertes globales du système <span>%</span></label><input id="loss" type="number" required min="0" max="99" step="any"><p class="hint">Incluent les pertes de conversion : ne pas les ajouter une seconde fois. Les obstacles proches et les limitations spécifiques d’onduleur ne sont pas modélisés.</p>
-<button type="button" class="primary full" id="fetch-pvgis">Calculer la production PVGIS</button>
+<label for="azimuth">Orientation <output for="azimuth" id="azimuth-value"></output></label><input id="azimuth" max="360" min="0" step="1" type="range"/><div class="range-ends"><span>Nord</span><span>Sud</span><span>Nord</span></div>
+<label for="tilt">Inclinaison <output for="tilt" id="tilt-value"></output></label><input id="tilt" max="90" min="0" step="1" type="range"/><div class="range-ends"><span>À plat</span><span>Vertical</span></div>
+<label for="loss">Pertes globales du système <span>%</span></label><input id="loss" max="99" min="0" required="" step="any" type="number"/><p class="hint">Incluent les pertes de conversion : ne pas les ajouter une seconde fois. Les obstacles proches et les limitations spécifiques d’onduleur ne sont pas modélisés.</p>
+<button class="primary full" id="fetch-pvgis" type="button">Calculer la production PVGIS</button>
 </div>
-<div id="manual-fields"><p class="hint" id="manual-hint">Valeurs d’exemple à remplacer par votre production estimée.</p><div id="production-months" class="month-inputs"></div></div>
-<p id="production-status" role="status" class="hint"></p>
-<label for="solarCost">Coût des panneaux et de l’installation <span>€ TTC</span></label><input id="solarCost" type="number" required min="0" max="10000000" step="any"><p class="hint">Incluez l’onduleur, les supports, le câblage et la pose. Batterie exclue.</p>
-</div></details>
-<details open class="form-section"><summary><span class="section-icon" aria-hidden="true">◒</span> Votre autoconsommation</summary><div class="section-body">
-<label for="directRate">Consommée directement <output id="directRate-value" for="directRate"></output></label><input id="directRate" type="range" min="0" max="100" step="1"><div class="range-ends"><span>0 %</span><span>100 %</span></div><p class="hint">Part de votre production utilisée par vos appareils au moment où les panneaux produisent.</p>
-<label class="toggle-row" for="batteryEnabled"><span>Ajouter une batterie</span><input type="checkbox" id="batteryEnabled" role="switch"></label>
-<div id="battery-fields">
-<label for="batteryRate">Consommée grâce à la batterie <output id="batteryRate-value" for="batteryRate"></output></label><input class="purple-range" id="batteryRate" type="range" min="0" max="100" step="any"><div class="range-ends"><span>0 %</span><span id="battery-max"></span></div><p class="hint">Part de la production restituée à vos appareils, après les pertes. Ce taux est une hypothèse, pas une prévision déduite de la capacité.</p>
-<div class="field-pair"><div><label for="capacity">Capacité utilisable <span>kWh</span></label><input id="capacity" type="number" required min="0.01" max="10000" step="any"></div><div><label for="efficiency">Rendement aller-retour <span>%</span></label><input id="efficiency" type="number" required min="1" max="100" step="any"></div></div>
-<label for="batteryCost">Surcoût complet de la batterie <span>€ TTC</span></label><input id="batteryCost" type="number" required min="0" max="10000000" step="any">
+<div id="manual-fields"><p class="hint" id="manual-hint">Valeurs d’exemple à remplacer par votre production estimée.</p><div class="month-inputs" id="production-months"></div></div>
+<p class="hint" id="production-status" role="status"></p>
+</div><div class="money-panel"><h3>Budget et tarifs</h3><label for="solarCost">Coût des panneaux et de l’installation <span>€ TTC</span></label><input id="solarCost" max="10000000" min="0" required="" step="any" type="number"/><p class="hint">Incluez l’onduleur, les supports, le câblage et la pose. Batterie exclue.</p></div></div></section>
+<section aria-labelledby="tab-battery" class="config-panel" hidden="" id="panel-battery" role="tabpanel"><h2>Ma batterie</h2><div class="section-body"><div class="technical-panel"><label class="toggle-row" for="batteryEnabled"><span>Ajouter une batterie</span><input id="batteryEnabled" role="switch" type="checkbox"/></label>
+<div id="battery-fields"><label for="batteryCount">Nombre de batteries</label><input id="batteryCount" max="100" min="1" required="" step="1" type="number" value="1"/><p class="hint" id="battery-specs"></p>
+<label for="batteryRate">Consommée grâce à la batterie <output for="batteryRate" id="batteryRate-value"></output></label><input class="purple-range" id="batteryRate" max="100" min="0" step="any" type="range"/><div class="range-ends"><span>0 %</span><span id="battery-max"></span></div><p class="hint">Part de la production restituée à vos appareils, après les pertes. Ce taux est une hypothèse, pas une prévision déduite de la capacité.</p>
+<div class="field-pair"><div><label for="capacity">Capacité utilisable totale <span>kWh</span></label><input id="capacity" max="10000" min="0.01" required="" step="any" type="number"/></div><div><label for="efficiency">Rendement aller-retour <span>%</span></label><input id="efficiency" max="100" min="1" required="" step="any" type="number"/></div></div>
 </div>
-</div></details>
-<details class="form-section"><summary><span class="section-icon" aria-hidden="true">≡</span> Hypothèses sur 10 ans</summary><div class="section-body">
-<label for="priceGrowth">Évolution annuelle du prix du kWh <span>%/an</span></label><input id="priceGrowth" type="number" required min="-20" max="20" step="any">
-<label for="degradation">Baisse annuelle de production solaire <span>%/an</span></label><input id="degradation" type="number" required min="0" max="20" step="any">
-<label for="maintenance">Entretien annuel des panneaux <span>€/an</span></label><input id="maintenance" type="number" required min="0" max="100000" step="any">
+</div><div class="money-panel battery-budget"><h3>Budget et tarifs</h3><label for="batteryCost">Surcoût complet de la batterie <span>€ TTC</span></label><input id="batteryCost" max="10000000" min="0" required="" step="any" type="number"/></div></div></section>
+<section aria-labelledby="tab-assumptions" class="config-panel" hidden="" id="panel-assumptions" role="tabpanel"><h2>Mes hypothèses</h2><div class="section-body"><div class="technical-panel">
+<label for="degradation">Baisse annuelle de production solaire <span>%/an</span></label><input id="degradation" max="20" min="0" required="" step="any" type="number"/>
 <div id="battery-advanced">
-<label for="batteryFade">Baisse annuelle de capacité batterie <span>%/an</span></label><input id="batteryFade" type="number" required min="0" max="20" step="any"><p class="hint">Hypothèse simplifiée : l’énergie restituée diminue au même rythme. Le vieillissement par cycles n’est pas prédit.</p>
-<label for="batteryMaintenance">Entretien annuel de la batterie <span>€/an</span></label><input id="batteryMaintenance" type="number" required min="0" max="100000" step="any">
-<label for="replacementYear">Remplacement de la batterie</label><select id="replacementYear"><option value="0">Aucun sur 10 ans</option value="1">Au début de l’année 1</option value="2">Au début de l’année 2</option value="3">Au début de l’année 3</option value="4">Au début de l’année 4</option value="5">Au début de l’année 5</option value="6">Au début de l’année 6</option value="7">Au début de l’année 7</option value="8">Au début de l’année 8</option value="9">Au début de l’année 9</option value="10">Au début de l’année 10</option></select>
-<label for="replacementCost">Coût du remplacement <span>€ TTC</span></label><input id="replacementCost" type="number" required min="0" max="10000000" step="any">
-</div></div></details>
-</form></aside>
-<section class="results" aria-label="Résultats de la simulation">
-<div class="results-top"><div><p class="eyebrow">VOTRE SIMULATION</p><h2>Une vue d’ensemble.</h2></div><span class="badge" id="source-badge">Données d’exemple</span></div>
-<div id="validation" class="notice" role="alert" hidden></div>
+<label for="batteryFade">Baisse annuelle de capacité batterie <span>%/an</span></label><input id="batteryFade" max="20" min="0" required="" step="any" type="number"/><p class="hint">Hypothèse simplifiée : l’énergie restituée diminue au même rythme. Le vieillissement par cycles n’est pas prédit.</p>
+</div></div><div class="money-panel"><h3>Budget et tarifs</h3><label for="priceGrowth">Évolution annuelle du prix du kWh <span>%/an</span></label><input id="priceGrowth" max="20" min="-20" required="" step="any" type="number"/><label for="maintenance">Entretien annuel des panneaux <span>€/an</span></label><input id="maintenance" max="100000" min="0" required="" step="any" type="number"/><div class="battery-money"><label for="batteryMaintenance">Entretien annuel de la batterie <span>€/an</span></label><input id="batteryMaintenance" max="100000" min="0" required="" step="any" type="number"/></div><div class="battery-money"><label for="replacementYear">Remplacement de la batterie</label><select id="replacementYear"><option value="0">Aucun sur 10 ans</option>Au début de l’année 1Au début de l’année 2Au début de l’année 3Au début de l’année 4Au début de l’année 5Au début de l’année 6Au début de l’année 7Au début de l’année 8Au début de l’année 9Au début de l’année 10</select></div><div class="battery-money"><label for="replacementCost">Coût du remplacement <span>€ TTC</span></label><input id="replacementCost" max="10000000" min="0" required="" step="any" type="number"/></div></div></div></section>
+</form><div class="launch-area"><p class="notice" hidden="" id="validation" role="alert"></p><button class="primary launch" id="calculate" type="button">Lancer la simulation</button><p class="subtle" id="save-state"></p></div></section>
+<section aria-label="Résultats de la simulation" class="results" hidden="" id="simulation-results" tabindex="-1"><section aria-label="Récapitulatif de la configuration" class="scenario-summary" id="scenario-summary"></section>
+<div class="results-top"><div><h2>Votre simulation</h2></div><span class="badge" id="source-badge">Données d’exemple</span></div>
 <div id="results-content">
 <div class="metrics" id="metrics"></div>
-<section class="card"><div class="card-heading"><div><h3>Votre énergie, mois par mois</h3><p>Comment vos besoins seraient couverts au cours de l’année.</p></div><span class="unit">kWh / mois</span></div><div class="legend"><span class="direct">Solaire direct</span><span class="battery battery-legend">Batterie</span><span class="grid">Réseau</span><span class="production">Production solaire</span></div><div id="monthly-chart" class="chart"></div><p class="chart-note">Les barres représentent votre consommation. Les flux sont estimés à partir de vos taux, sans simulation horaire.</p></section>
-<section class="card"><div class="card-heading"><div><h3>Où va votre production ?</h3><p>Taux réellement retenus après plafonnement mensuel.</p></div></div><div id="energy-split" class="energy-split"></div><div id="rate-summary" class="rate-summary"></div><div id="notices"></div></section>
-<section class="card"><div class="card-heading"><div><h3>Le temps fait-il votre affaire ?</h3><p>Bilan cumulé : économies moins investissement et frais.</p></div><span class="unit">10 ans</span></div><div class="legend"><span class="production">Panneaux seuls</span><span class="battery battery-legend">Panneaux + batterie</span></div><div id="finance-chart" class="chart"></div><p class="chart-note">Le premier franchissement de zéro indique l’amortissement estimé. Un remplacement ultérieur peut faire redescendre le bilan.</p><div id="comparison" class="comparison"></div></section>
-<details class="card data-details"><summary>Voir les chiffres et les hypothèses</summary><div class="table-wrap"><table id="monthly-table"></table></div><div class="table-wrap"><table id="finance-table"></table></div><div id="assumptions" class="assumptions"></div><button class="quiet" type="button" id="export">Exporter les résultats CSV</button></details>
+<section class="card"><div class="card-heading"><div><h3>Votre énergie, mois par mois</h3><p>Comment vos besoins seraient couverts au cours de l’année.</p></div><span class="unit">kWh / mois</span></div><div class="legend"><span class="direct">Solaire direct</span><span class="battery battery-legend">Batterie</span><span class="grid">Réseau</span><span class="production">Production solaire</span></div><div class="chart" id="monthly-chart"></div><p class="chart-note">Les barres représentent votre consommation. Les flux sont estimés à partir de vos taux, sans simulation horaire.</p></section>
+<section class="card"><div class="card-heading"><div><h3>Où va votre production ?</h3><p>Taux réellement retenus après plafonnement mensuel.</p></div></div><div class="energy-split" id="energy-split"></div><div class="rate-summary" id="rate-summary"></div><div id="notices"></div></section>
+<section class="card"><div class="card-heading"><div><h3>Rentabilité sur dix ans</h3><p>Bilan cumulé : économies moins investissement et frais.</p></div><span class="unit">10 ans</span></div><div class="legend"><span class="production">Panneaux seuls</span><span class="battery battery-legend">Panneaux + batterie</span></div><div class="chart" id="finance-chart"></div><p class="chart-note">Le premier franchissement de zéro indique l’amortissement estimé. Un remplacement ultérieur peut faire redescendre le bilan.</p><div class="comparison" id="comparison"></div></section>
+<details class="card data-details"><summary>Voir les chiffres et les hypothèses</summary><div class="table-wrap"><table id="monthly-table"></table></div><div class="table-wrap"><table id="finance-table"></table></div><div class="assumptions" id="assumptions"></div><button class="quiet" id="export" type="button">Exporter les résultats CSV</button></details>
 </div>
-<p class="method-note">Une estimation pour éclairer votre choix, pas une garantie de rendement. Aucun revenu de revente, aucun changement d’abonnement. Les consommations et habitudes sont supposées stables sur dix ans.</p>
-</section></div>
-<footer>clair solaire <span>Comprendre avant d’investir.</span><a href="https://github.com/beliz/simulateur-solaire" target="_blank" rel="noopener noreferrer">Code source et méthode</a></footer>
+<p class="method-note">Estimation mensuelle fondée sur les taux choisis. Le surplus n’est pas rémunéré et l’abonnement reste inchangé.</p>
+<div class="pdf-action"><button class="primary" id="download-pdf" type="button">Télécharger la simulation au format PDF</button><p class="hint" id="pdf-status" role="status"></p></div></section></div>
+<footer>clair solaire <a href="https://github.com/beliz/simulateur-solaire" rel="noopener noreferrer" target="_blank">Code source et méthode</a></footer>
 </main>
 <noscript>Activez JavaScript pour utiliser le simulateur.</noscript>
 </body></html>
