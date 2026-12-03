@@ -59,7 +59,7 @@ Pas de compte, pas d’analytics. Un scénario est enregistré dans localStorage
 
 Il s’agit d’un modèle **mensuel déclaratif**, pas d’une simulation de batterie heure par heure. Le taux demandé peut être irréalisable malgré un bilan mensuel cohérent. La capacité sert à exprimer les cycles équivalents, pas à déduire automatiquement le taux d’autoconsommation. Aucun report d’énergie d’été vers l’hiver.
 
-Pas encore de carte, de recherche d’adresse, d’ombre proche, de multi-orientation, de limitation de puissance d’onduleur, de tarifs horaires, de catalogue commercial vérifié, de financement ou d’actualisation financière. Les conditions de fonctionnement spécifiques des matériels ne sont pas simulées.
+Pas encore de recherche d’adresse, d’ombre proche, de multi-orientation, de limitation de puissance d’onduleur, de tarifs horaires, de catalogue commercial vérifié, de financement ou d’actualisation financière. Les conditions de fonctionnement spécifiques des matériels ne sont pas simulées.
 
 ## PVGIS
 
@@ -104,3 +104,11 @@ Ne pas utiliser cette URL d’illustration : coller votre véritable lien. Une v
 Les cycles de batterie sont cumulés ; sa contribution cesse au seuil choisi, jusqu’au remplacement programmé éventuel. La production cesse à la durée de vie des panneaux. Ce sont des conventions économiques explicites, pas des prédictions de panne. Aucun remplacement n’est ajouté automatiquement.
 
 Sources et limites de leurs chiffres : [docs/SOURCES.md](docs/SOURCES.md). Les références réutilisables sont dans `src/data/evidence.js`, leur présentation dans `src/ui/evidence.js`.
+
+## Localisation OpenStreetMap
+
+La carte et les champs GPS se trouvent dans « Ma situation », en mode manuel comme en mode PVGIS. Clic ou déplacement du repère : les coordonnées sont mises à jour ensemble, sauvegardées localement, et les anciens résultats invalidés. Une saisie GPS déplace également le repère. Orientation, inclinaison et pertes restent dans « Mes panneaux ». Le mode manuel ne recalcule pas la production à partir de la localisation.
+
+Leaflet 1.9.4 (version stable, licence BSD-2-Clause) est distribué localement dans `src/vendor/leaflet` : pas de CDN JavaScript, pas de clé API. La carte ne bloque pas la saisie si son chargement échoue. Adaptateur indépendant : `src/ui/location-map.js`.
+
+Les images de carte proviennent directement de `https://tile.openstreetmap.org`. Le navigateur transmet à OpenStreetMap son IP et les tuiles de la zone consultée ; aucune demande de géolocalisation automatique. Attribution visible, cache normal du navigateur, aucun téléchargement en masse. [Politique OSM](https://operations.osmfoundation.org/policies/tiles/). Pour un trafic public important, prévoir un fournisseur de tuiles OSM adapté et actualiser l’autorisation `img-src` du serveur. L’en-tête Referrer-Policy autorise l’origine du site dans les requêtes de tuiles, conformément à cette politique.

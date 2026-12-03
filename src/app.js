@@ -1,3 +1,4 @@
+import {setupLocationMap} from './ui/location-map.js';
 import {setupTabs} from './ui/tabs.js';
 import {reportSummary} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
@@ -17,6 +18,7 @@ const numericFields=['panelLifetimeYears','batteryLifetimeCycles','batteryCount'
 const percentFields=['directRate','batteryRate','efficiency','degradation','batteryFade','priceGrowth'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts','loss'];
 const form=$('project-form');
+let locationMap=null;
 $('preset').replaceChildren(...CATALOG.map(p=>new Option(p.label,p.id)));
 $('replacementYear').replaceChildren(new Option('Aucun remplacement programmé','0'),...Array.from({length:30},(_,i)=>new Option('Au début de l’année '+(i+1),String(i+1))));
 function createMonthInputs(container,prefix) {
@@ -59,7 +61,7 @@ function updateVisibility() {
   document.querySelectorAll('.battery-money,.battery-budget').forEach(e=>e.hidden=!enabled);
   for(const id of ['annual','profile']) $(id).disabled=monthly;
   for(let i=0;i<12;i++) {$('cons-'+i).disabled=!monthly;$('prod-'+i).disabled=pvgis;}
-  for(const key of ['lat','lon','tilt','azimuth','loss']) $(key).disabled=!pvgis;
+  for(const key of ['tilt','azimuth','loss']) $(key).disabled=!pvgis;
   for(const key of ['batteryLifetimeCycles','batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','batteryMaintenance','replacementYear','replacementCost']) $(key).disabled=!enabled;
 }
 function readInputs() {
@@ -131,6 +133,7 @@ function refresh(calculate=false) {
     const invalid=[...form.querySelectorAll('input,select')].find(el=>!el.disabled&&!el.checkValidity());
     if(invalid) return unavailable('Vérifiez le champ « '+(invalid.labels?.[0]?.textContent||invalid.id)+' » : une valeur valide est nécessaire.');
     readInputs();
+    locationMap?.sync(state.location);
     if(state.consumptionMode==='annual') state.consumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
     else {state.annual=sum(state.consumption);$('annual').value=Math.round(state.annual);}
     const maxRate=Math.max(0,(1-state.directRate)*state.efficiency);
@@ -257,3 +260,5 @@ $('download-pdf').addEventListener('click',async()=>{
 });
 $('studyYears').addEventListener('change',()=>{state.studyYears=Number($('studyYears').value);$('pdf-status').textContent='';refresh(true);});
 fillInputs();refresh();
+
+locationMap=setupLocationMap({container:$('location-map'),status:$('map-status'),latInput:$('lat'),lonInput:$('lon'),centerButton:$('center-location')});
