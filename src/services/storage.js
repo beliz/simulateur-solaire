@@ -1,3 +1,4 @@
+import {PRODUCTS} from '../data/products.js';
 import {freshState,SCHEMA_VERSION} from '../data/defaults.js';
 import {validateConfig} from '../domain/simulation.js';
 const KEY='solaire:scenario:v1';
@@ -10,6 +11,11 @@ export function loadState() {
     state.baseConsumption=saved.baseConsumption??saved.consumption;
     state.consumption=[...state.baseConsumption];
     for(const key of ['evMode','evKm','evEfficiency','evHomeShare'])delete state[key];
+    if(!saved.capacityCatalogVersion){
+      const product=PRODUCTS.find(p=>p.id===saved.catalogId);
+      if(product&&Math.abs(saved.capacity-product.capacity*.9)<1e-8)state.capacity=product.capacity;
+    }
+    state.capacityCatalogVersion=1;
     validateConfig(state);
     if(!['annual','monthly'].includes(state.consumptionMode) || !['balanced','electric'].includes(state.profile)) return freshState();
     if(!['manual','pvgis'].includes(state.productionMode)) return freshState();

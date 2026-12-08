@@ -47,3 +47,13 @@ main{max-width:1120px}.intro{padding:50px 0 38px;justify-content:center;text-ali
 .kit-card{display:flex;gap:20px;align-items:center;margin:14px 0}
 .kit-card img{width:180px;height:140px;object-fit:contain}
 @media(max-width:900px){.config-tabs{grid-template-columns:repeat(7,minmax(108px,1fr));overflow-x:auto}.config-tabs button{font-size:.78rem}.brand{font-size:20px}.topbar .version{display:none}}
+
+/* Aides alignées avec les champs et accessibles au clavier. */
+.field-with-help{display:flex;align-items:center;gap:12px}
+.field-with-help>input,.field-with-help>select{flex:1;min-width:0;width:0}
+.field-with-help>.help-button{flex:0 0 auto;min-height:44px;padding:10px 16px;border:2px solid #19766b;border-radius:8px;background:#19766b;color:#fff;font-size:.9rem;font-weight:700;box-shadow:0 2px 4px #123e2926}
+.field-with-help>.help-button:hover{background:#11564e;border-color:#11564e}
+.field-with-help>.help-button:focus-visible{outline:3px solid #e8bc5c;outline-offset:3px}
+.field-with-help>.help-button[aria-expanded=true]{background:#e5f3ee;color:#11564e}
+.toggle-help{margin-top:18px}.toggle-help>label{flex:1;margin:0}
+@media(max-width:540px){.field-with-help{gap:8px}.field-with-help>.help-button{padding:10px;font-size:.8rem}}

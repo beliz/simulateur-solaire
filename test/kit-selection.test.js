@@ -27,3 +27,24 @@ test('La migration retire uniquement l’ajout véhicule et conserve les consomm
  try{const restored=loadState();assert.deepEqual(restored.consumption,c.baseConsumption);assert.equal('evMode' in restored,false);assert.equal('evKm' in restored,false);}
  finally{globalThis.localStorage=previous;}
 });
+
+test('Les kits reprennent la capacité fabricant sans abattement caché',()=>{
+ for(const p of CATALOG.filter(p=>p.id!=='custom')){
+  assert.ok(Math.abs(p.capacity-p.nominalUnitKWh*p.batteryCount)<1e-8);
+  assert.equal(applyPreset(freshState(),p.id).capacity,p.capacity);
+ }
+});
+test('Les anciennes capacités de kit sont corrigées, les valeurs personnalisées conservées',async()=>{
+ const {loadState}=await import('../src/services/storage.js');
+ const previous=globalThis.localStorage,p=CATALOG.find(p=>p.id==='ecoflow-5000');
+ try{
+  for(const [capacity,expected] of [[4.5216,5.024],[4,4]]){
+   const saved={...applyPreset(freshState(),p.id),capacity};delete saved.capacityCatalogVersion;
+   globalThis.localStorage={getItem:()=>JSON.stringify(saved)};
+   assert.equal(loadState().capacity,expected);
+  }
+  const saved={...applyPreset(freshState(),p.id),capacity:4.5216};
+  globalThis.localStorage={getItem:()=>JSON.stringify(saved)};
+  assert.equal(loadState().capacity,4.5216);
+ }finally{globalThis.localStorage=previous;}
+});
