@@ -75,7 +75,7 @@ Les tests Node sont fournis via npm test. Un environnement Node et une vérifica
 
 ## Interface et PDF (v0.3)
 
-Quatre onglets à grandes icônes : situation, panneaux, batterie, hypothèses. Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification de configuration masque les anciens résultats et invalide leur export ; le sélecteur de durée dans les résultats les recalcule immédiatement. L’export télécharge un véritable PDF de 6 à 8 pages selon la durée choisie, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
+Cinq onglets à grandes icônes : situation, panneaux, batterie, autoconsommation, prix de l’énergie. Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification de configuration masque les anciens résultats et invalide leur export ; le sélecteur de durée dans les résultats les recalcule immédiatement. L’export télécharge un véritable PDF de 6 à 8 pages selon la durée choisie, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
 
 Sous PowerShell, après mise à jour :
 
@@ -112,3 +112,11 @@ La carte et les champs GPS se trouvent dans « Ma situation », en mode manuel c
 Leaflet 1.9.4 (version stable, licence BSD-2-Clause) est distribué localement dans `src/vendor/leaflet` : pas de CDN JavaScript, pas de clé API. La carte ne bloque pas la saisie si son chargement échoue. Adaptateur indépendant : `src/ui/location-map.js`.
 
 Les images de carte proviennent directement de `https://tile.openstreetmap.org`. Le navigateur transmet à OpenStreetMap son IP et les tuiles de la zone consultée ; aucune demande de géolocalisation automatique. Attribution visible, cache normal du navigateur, aucun téléchargement en masse. [Politique OSM](https://operations.osmfoundation.org/policies/tiles/). Pour un trafic public important, prévoir un fournisseur de tuiles OSM adapté et actualiser l’autorisation `img-src` du serveur. L’en-tête Referrer-Policy autorise l’origine du site dans les requêtes de tuiles, conformément à cette politique.
+
+## Aperçus de saisie et prix de l’énergie
+
+« Ma situation » affiche un histogramme réactif des 12 mois, selon le total et le profil annuels ou les valeurs mensuelles. Cet aperçu ne nécessite pas de lancer la simulation et reste indépendant des erreurs dans les autres paramètres.
+
+« Prix de l’énergie » réunit le tarif hors abonnement et son évolution annuelle. Historique officiel Eurostat : 30 moyennes annuelles 1996–2025 de l’IPCH électricité France, base 2015 = 100. Snapshot et URL d’extraction dans `src/data/electricity-history.js` ; réponse source archivée dans `docs/data/electricity-hicp-1996-2025.json`. Il ne s’agit pas de 30 tarifs en €/kWh : l’indice couvre notamment les charges fixes. Il est donc tracé sur une échelle séparée de la projection tarifaire en pointillés, pour éviter un raccord trompeur.
+
+La projection reste fondée sur le prix saisi : année 1 = prix actuel, année n = prix × (1 + évolution)^(n−1), exactement comme dans le moteur financier. L’historique sert de contexte, il ne détermine pas automatiquement la hausse future et ne participe pas aux économies calculées. Le tarif reste modifiable même hors ligne. Les prévisualisations sont séparées dans `src/ui/input-previews.js` et `src/ui/input-charts.js`.

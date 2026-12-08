@@ -1,3 +1,4 @@
+import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
 import {setupTabs} from './ui/tabs.js';
 import {reportSummary} from './domain/report.js';
@@ -33,6 +34,7 @@ function createMonthInputs(container,prefix) {
 }
 createMonthInputs($('consumption-months'),'cons');
 createMonthInputs($('production-months'),'prod');
+const refreshPreviews=setupInputPreviews();
 function fillInputs() {
   $('preset').value=state.catalogId||'custom';
   $('studyYears').value=state.studyYears??10;
@@ -129,6 +131,7 @@ function renderResults() {
 function refresh(calculate=false) {
   if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;}
   updateVisibility();
+  refreshPreviews();
   try {
     const invalid=[...form.querySelectorAll('input,select')].find(el=>!el.disabled&&!el.checkValidity());
     if(invalid) return unavailable('Vérifiez le champ « '+(invalid.labels?.[0]?.textContent||invalid.id)+' » : une valeur valide est nécessaire.');

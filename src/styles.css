@@ -11,3 +11,7 @@ main{max-width:1120px}.intro{padding:50px 0 38px;justify-content:center;text-ali
 #location-map{height:330px;margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#e8efeb;isolation:isolate;z-index:0}
 .location-section .quiet{margin-top:14px}.location-pin{background:var(--green);border:3px solid white;border-radius:50%;box-shadow:0 2px 7px #0005}.leaflet-container{font-family:inherit}.leaflet-container .leaflet-control-attribution{font-size:10px}.leaflet-control-zoom a{color:var(--ink)}
 @media(max-width:540px){#location-map{height:280px}}
+
+/* Five configuration tabs and live input previews. */
+.config-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:0 12px}.config-tabs button{font-size:.9rem}.section-body.single-column{grid-template-columns:1fr}.input-preview{margin:24px 0 0;padding:20px;background:#f6faf8;border:1px solid #e0ebe6;border-radius:12px}.input-preview h3{margin-bottom:14px}.projection-heading{margin-top:30px}#panel-energy .chart{margin-top:18px}#panel-energy .money-panel{border-top:3px solid #956b25}
+@media(max-width:760px){.config-tabs{overflow-x:auto;grid-template-columns:repeat(5,minmax(112px,1fr));padding:0 4px;gap:6px}.config-tabs button{font-size:.78rem;min-height:104px}.input-preview{padding:14px}.section-body.single-column{gap:0}}
