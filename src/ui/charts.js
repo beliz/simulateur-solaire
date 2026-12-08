@@ -33,9 +33,9 @@ export function monthlyChart(months) {
   months.forEach((m,i)=>{svg+='<circle cx="'+(L+width*(i+0.5))+'" cy="'+y(m.production)+'" r="3.5" fill="'+colors.production+'"><title>'+MONTHS[i]+' : production '+energy(m.production)+'</title></circle>';});
   return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Consommation mensuelle répartie entre solaire direct, batterie et réseau ; courbe de production solaire. Les valeurs exactes sont dans le tableau de détail.">'+svg+'</svg>';
 }
-export function financeChart(rows,enabled) {
+export function financeChart(rows,enabled,canCompare=true) {
   const horizon=rows.at(-1).year;
-  const keys=enabled?['solar','combined']:['solar'];
+  const keys=!canCompare?['combined']:enabled?['solar','combined']:['solar'];
   const values=rows.flatMap(r=>keys.map(k=>r[k]));
   const min=Math.min(0,...values)*1.12,max=Math.max(1,...values)*1.12;
   const {svg:axis,y}=axes(max,min,true);

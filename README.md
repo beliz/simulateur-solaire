@@ -143,3 +143,12 @@ PVGIS public n’annonce pas de formule payante à quota augmenté ni de SLA com
 ### Repères, véhicule électrique et renouvellement (v0.4)
 
 Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Option véhicule déjà inclus ou supplémentaire (km/an, kWh/100 km à la prise, part à domicile), sans double comptage après sauvegarde. Aucun entretien annuel ; batterie renouvelable à son seuil de cycles selon la convention mensuelle documentée dans `docs/MODEL.md`. Le PDF reprend les paramètres véhicule et les nouvelles sources.
+
+
+### Prix des équipements et du kit
+
+Les onglets panneaux, onduleur et batterie partagent un mode de prix et un montant de kit. En mode détaillé, le total additionne panneaux, onduleur autonome, batterie activée et supports/accessoires. Un onduleur intégré est déjà inclus dans le prix de son équipement.
+
+En mode prix global, seul le kit et les supports/accessoires hors kit sont comptés. Les prix détaillés sont conservés pour revenir à ce mode, mais ne s’ajoutent pas au kit. La comparaison économique des composants est masquée faute de ventilation du devis, dans l’interface et les exports.
+
+L’estimation d’épuisement des cycles est le premier mois où le modèle atteint le seuil de la batterie, indépendamment de l’horizon financier. Si ce seuil n’est pas atteint pendant la durée de production des panneaux, le résultat le précise. Il ne s’agit pas d’une prédiction de panne.

@@ -35,3 +35,12 @@ test('Un rapport refuse les données invalides ou un PVGIS périmé',()=>{
   assert.throws(()=>validateReport({...freshState(),productionMode:'pvgis'}));
   assert.throws(()=>validateReport({...freshState(),location:{...freshState().location,lat:200}}));
 });
+
+test('Le PDF accepte le kit global sans répartition artificielle du prix',async()=>{
+ for(const batteryEnabled of [true,false]){
+  const c={...freshState(),pricingMode:'kit',kitCost:3000,accessoriesCost:150,batteryEnabled};
+  const pdf=await generateReport(c);
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  assert.equal(simulate(c).costs.total,3150);
+ }
+});

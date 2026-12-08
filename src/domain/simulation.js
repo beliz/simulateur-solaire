@@ -1,3 +1,4 @@
+import {investment} from './costs.js';
 import {evAnnual,withVehicle} from './consumption.js';
 /**
  * Pure monthly energy and 10/20/30-year cash-flow model, independent of UI and providers.
@@ -25,6 +26,7 @@ export function distributeAnnual(annual, profile='balanced') {
   return weights.map(w => annual*w/sum(weights));
 }
 export function validateConfig(c) {
+  investment(c);
   energySeries(c.production,'Production');
   energySeries(c.consumption,'Consommation');
   evAnnual(c);
@@ -96,8 +98,9 @@ function crossing(rows,key) {
 export function simulate(config) {
   const c=validateConfig(config);
   const studyYears=c.studyYears??10,ledger=newLedger(),years=[];
-  const rows=[{year:0,solar:-c.solarCost,combined:-c.solarCost-(c.batteryEnabled?c.batteryCost:0),
-    incremental:c.batteryEnabled?-c.batteryCost:0,solarSaving:0,batterySaving:0,netSolar:0,netCombined:0,replacement:0,price:c.price}];
+  const costs=investment(c);
+  const rows=[{year:0,solar:-costs.solar,combined:-costs.total,
+    incremental:-costs.battery,solarSaving:0,batterySaving:0,netSolar:0,netCombined:0,replacement:0,price:c.price}];
   for(let year=1;year<=studyYears;year++) {
     const result=runYear(c,year,ledger);years.push(result);
     const price=c.price*(1+c.priceGrowth)**(year-1);
@@ -119,6 +122,10 @@ export function simulate(config) {
     notices.push('Le taux via batterie est plafonné par les besoins restants et le surplus disponible après pertes.');
   if(c.batteryEnabled && firstYear.cycles>365)
     notices.push('Ce scénario exige plus d’un cycle complet équivalent par jour en moyenne. Vérifiez sa faisabilité : le calcul mensuel ne la garantit pas.');
-  return {studyYears,years,retirements:ledger.events,firstYear,rows,notices,payback:{solar:crossing(rows,'solar'),combined:crossing(rows,'combined'),
-    incremental:c.batteryEnabled?crossing(rows,'incremental'):null}};
+  const lifetimeLedger=newLedger();
+  if(c.batteryEnabled)for(let y=1;y<=(c.panelLifetimeYears??30)&&!lifetimeLedger.retired;y++)runYear({...c,replacementMode:'none'},y,lifetimeLedger);
+  const retirement=lifetimeLedger.events[0];
+  const batteryLifetimeMonths=retirement?(retirement.year-1)*12+retirement.month:null;
+  return {studyYears,years,costs,batteryLifetimeMonths,retirements:ledger.events,firstYear,rows,notices,payback:{solar:costs.canCompare?crossing(rows,'solar'):null,combined:crossing(rows,'combined'),
+    incremental:costs.canCompare&&c.batteryEnabled?crossing(rows,'incremental'):null}};
 }

@@ -24,3 +24,9 @@ main{max-width:1120px}.intro{padding:50px 0 38px;justify-content:center;text-ali
 .reference-box{margin:18px 0;padding:16px 18px;border:1px solid #b9d8f2;border-left:4px solid #3c83bd;border-radius:10px;background:#edf6ff;color:#244964;font-size:.88rem;line-height:1.6}
 .reference-box h4,.reference-box summary,.reference-title{margin:0 0 8px;color:#175b91;font-size:.91rem;font-weight:700}
 .reference-title{display:block}.reference-box p{margin:9px 0}.reference-box p:last-child{margin-bottom:0}.reference-box a{color:#175b91;text-decoration:underline;text-underline-offset:3px}.reference-box table{font-size:.84rem}.reference-box th{color:#244964}.ev-section{margin:24px 0;padding-top:20px;border-top:1px solid var(--border,#dce5e3)}
+
+/* Budgets follow each form section on all screen sizes. */
+.section-body{grid-template-columns:minmax(0,1fr)}
+.money-panel{margin-top:20px;border-radius:12px;padding:20px;background:#fff8ea}
+.config-tabs{overflow-x:auto}
+.money-panel input:disabled{opacity:.55}

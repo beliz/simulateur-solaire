@@ -11,6 +11,7 @@ export const DEFAULT_STATE={
   productionSource:null,
   directRate:0.30,batteryRate:0.20,batteryEnabled:true,efficiency:0.90,capacity:5,
   solarCost:3000,batteryCost:2000,price:0.25,
+  pricingMode:'detailed',kitCost:5000,inverterType:'panels',inverterCost:0,accessoriesCost:0,
   degradation:0.005,batteryFade:0.02,priceGrowth:0,replacementMode:'none',replacementCost:2000,
 };
 export const freshState=()=>structuredClone(DEFAULT_STATE);
