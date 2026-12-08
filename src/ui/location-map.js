@@ -3,11 +3,11 @@ export function setupLocationMap({container,status,latInput,lonInput,centerButto
   let map=null,marker=null;
   const read=()=>({lat:latInput.valueAsNumber,lon:lonInput.valueAsNumber});
   const valid=p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
-  function sync(p=read(),force=false){
+  function sync(p=read(),force=false,zoom=null){
     if(!map||!valid(p))return;
     const previous=marker.getLatLng();
     if(force||previous.lat!==p.lat||previous.lng!==p.lon){
-      marker.setLatLng([p.lat,p.lon]);map.panTo([p.lat,p.lon],{animate:false});
+      marker.setLatLng([p.lat,p.lon]);if(zoom!==null)map.setView([p.lat,p.lon],zoom,{animate:false});else map.panTo([p.lat,p.lon],{animate:false});
     }
   }
   function choose(latlng){

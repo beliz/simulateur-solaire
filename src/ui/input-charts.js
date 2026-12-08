@@ -30,10 +30,21 @@ export function energyLineChart(points,{projection=false}={}){
   if(!points.length||points.some(p=>!Number.isFinite(p.value)||p.value<0))return '';
   const {y,svg}=frame(Math.max(...points.map(p=>p.value)),projection?'€/kWh TTC':'Indice (2015 = 100)',projection?4:0);
   const x=i=>L+i/(points.length-1||1)*(W-L-R);
-  let body=svg+`<polyline points="${points.map((p,i)=>x(i)+','+y(p.value)).join(' ')}" fill="none" stroke="${projection?gold:green}" stroke-width="3" ${projection?'stroke-dasharray="7 5"':''}/>`;
+  let separators='';
+  if(!projection)for(let i=5;i<points.length-1;i+=5)separators+=`<line x1="${x(i)}" y1="${T}" x2="${x(i)}" y2="${H-B}" class="history-divider"/>`;
+  let body=svg+separators+`<polyline points="${points.map((p,i)=>x(i)+','+y(p.value)).join(' ')}" fill="none" stroke="${projection?gold:green}" stroke-width="3" ${projection?'stroke-dasharray="7 5"':''}/>`;
   points.forEach((p,i)=>{
     body+=`<circle cx="${x(i)}" cy="${y(p.value)}" r="3" fill="${projection?gold:green}"><title>${projection?'Année ':''}${p.year} : ${fmt(p.value,projection?4:2)}${projection?' €/kWh':' (indice)'}</title></circle>`;
-    if(i===0||i===points.length-1||(i>2&&i<points.length-3&&p.year%5===0))body+=`<text x="${x(i)}" y="${H-13}" text-anchor="middle">${p.year}</text>`;
+    if(i===0||i===points.length-1||(i>2&&i<points.length-3&&(projection?p.year%5===0:i%5===0)))body+=`<text x="${x(i)}" y="${H-13}" text-anchor="middle">${p.year}</text>`;
   });
   return wrap(body,projection?'Projection hypothétique du prix du kWh sur 30 années, en pointillés. Année 1 : tarif actuel.':'Historique national des prix de l’électricité, indice annuel, de '+points[0].year+' à '+points.at(-1).year+'.');
+}
+
+export function historyPeriods(points){
+  const periods=[];
+  for(let i=0;i<points.length-1;i+=5){
+    const start=points[i],end=points[Math.min(i+5,points.length-1)];
+    periods.push({from:start.year,to:end.year,years:end.year-start.year,change:(end.value/start.value-1)*100});
+  }
+  return periods;
 }

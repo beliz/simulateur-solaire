@@ -1,3 +1,4 @@
+import {requestPvgis} from './pvgis-request.js';
 const cache=new Map();
 const pending=new Map();
 const TTL=24*60*60*1000;
@@ -25,9 +26,7 @@ export async function getPvgis(values) {
       peakpower:String(values.panelCount*values.panelWatts/1000),loss:String(values.loss),
       angle:String(values.tilt),aspect:String(values.azimuth-180),
       outputformat:'json',pvtechchoice:'crystSi',mountingplace:'free',usehorizon:'1'});
-    const response=await fetch('https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?'+params,{
-      signal:AbortSignal.timeout(25000),headers:{Accept:'application/json'}});
-    if(!response.ok) throw new Error('PVGIS ne répond pas ('+response.status+'). Réessayez plus tard ou utilisez une production mensuelle connue.');
+    const response=await requestPvgis('https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?'+params);
     const body=await response.json();
     const monthly=body.outputs?.monthly?.fixed;
     if(!Array.isArray(monthly)||monthly.length!==12) throw new Error('Réponse mensuelle PVGIS incomplète.');

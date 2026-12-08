@@ -1,3 +1,4 @@
+import {setupCitySearch} from './ui/city-search.js';
 import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
 import {setupTabs} from './ui/tabs.js';
@@ -81,7 +82,7 @@ function readInputs() {
 }
 function unavailable(message) {
   result=null;snapshot=null;
-  $('simulation-results').hidden=true;
+  $('simulation-results').hidden=true;$('simulation-empty').hidden=false;
   $('validation').textContent=message;$('validation').hidden=false;
   $('results-content').hidden=true;
 }
@@ -92,10 +93,10 @@ function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
   const summary=reportSummary(state,result),horizon=r.studyYears;
   $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
-  $('scenario-summary').innerHTML='<div><small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div><small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div><small>Stockage utilisable</small><strong>'+(summary.batteryCount?summary.batteryCount+' batterie(s) · '+fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div><small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div>';
-  const note=document.createElement('p');note.className='summary-note';note.textContent=summary.kit+' · Taux demandé : '+percent(summary.requestedRate)+' ('+percent(state.directRate)+' en direct'+(state.batteryEnabled?' + '+percent(state.batteryRate)+' via batterie':'')+'). Taux retenu après plafonnement : '+percent(summary.actualRate)+'.';$('scenario-summary').append(note);
+  $('scenario-summary').innerHTML='<div><small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div><small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div><small>Stockage utilisable</small><strong>'+(summary.batteryCount?fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div><small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div>';
   const gross=(t.direct+t.battery)*state.price;
   $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année, avant entretien',true)+
+    metric('Investissement total',euro(state.solarCost+(withBattery?state.batteryCost:0)),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile')+
     metric('Bilan net à '+horizon+' ans',euro(withBattery?last.combined:last.solar),'Achat et frais inclus');
   $('monthly-chart').innerHTML=monthlyChart(a.months);
@@ -129,7 +130,7 @@ function renderResults() {
     '. Étude : '+horizon+' ans. Durée des panneaux : '+state.panelLifetimeYears+' ans. Seuil batterie : '+state.batteryLifetimeCycles+' cycles. Dégradation solaire : '+percent(state.degradation)+'/an. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité de batterie sert à calculer les cycles équivalents, pas à garantir le taux choisi. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
 }
 function refresh(calculate=false) {
-  if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;}
+  if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;$('simulation-empty').hidden=false;}
   updateVisibility();
   refreshPreviews();
   try {
@@ -173,7 +174,7 @@ function refresh(calculate=false) {
     $('validation').hidden=true;
     if(!calculate) return true;
     result=simulate(state);snapshot=structuredClone(state);
-    $('simulation-results').hidden=false;
+    $('simulation-results').hidden=false;$('simulation-empty').hidden=true;
     $('validation').hidden=true;$('results-content').hidden=false;
     renderResults();
     return true;
@@ -181,11 +182,13 @@ function refresh(calculate=false) {
 }
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
+  if(event.target.id==='city-query')return;
   if(event.target.id.startsWith('prod-')) state.manualEdited=true;
   if(['panelCount','panelWatts','capacity','batteryCount'].includes(event.target.id)){state.catalogId='custom';$('preset').value='custom';}
   refresh();
 });
 form.addEventListener('change',event=>{
+  if(event.target.id==='city-query')return;
   const id=event.target.id;
   if(id==='consumption-mode' && event.target.value==='monthly') {
     state.consumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
@@ -202,7 +205,7 @@ async function updateProduction(){
   requestController?.abort();requestController=new AbortController();
   const location={...state.location},requestedKey=locationKey(location);
   $('fetch-pvgis').disabled=true;$('fetch-pvgis').textContent='Calcul en cours…';
-  $('production-status').textContent='Interrogation de PVGIS…';
+  $('production-status').textContent='Interrogation de PVGIS… En cas de surcharge, quelques nouvelles tentatives sont automatiques.';
   try {
     const data=await fetchProduction(location,requestController.signal);
     if(locationKey(state.location)!==requestedKey || state.productionMode!=='pvgis') {
@@ -246,7 +249,7 @@ $('calculate').addEventListener('click',async()=>{
     if(state.productionMode==='pvgis' && state.productionSource?.key!==locationKey(state.location)){
       if(!await updateProduction()) return;
     }
-    if(refresh(true)) $('simulation-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+    if(refresh(true)) {tabs.reveal($('simulation-results'));$('simulation-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}
   }finally{$('calculate').disabled=false;$('calculate').textContent='Lancer la simulation';}
 });
 $('download-pdf').addEventListener('click',async()=>{
@@ -265,3 +268,5 @@ $('studyYears').addEventListener('change',()=>{state.studyYears=Number($('studyY
 fillInputs();refresh();
 
 locationMap=setupLocationMap({container:$('location-map'),status:$('map-status'),latInput:$('lat'),lonInput:$('lon'),centerButton:$('center-location')});
+
+setupCitySearch({onSelect:({lat,lon})=>{$('lat').value=lat;$('lon').value=lon;$('lat').dispatchEvent(new Event('input',{bubbles:true}));locationMap?.sync({lat,lon},true,13);}});

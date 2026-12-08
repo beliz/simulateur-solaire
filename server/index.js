@@ -9,7 +9,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 const windows=new Map();
 function send(res,status,body,type='application/json; charset=utf-8') {
   res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',
-    'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});
+    'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://geo.api.gouv.fr; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});
   res.end(typeof body==='string'||Buffer.isBuffer(body)?body:JSON.stringify(body));
 }
 export const server=createServer(async(req,res)=>{
@@ -40,7 +40,7 @@ export const server=createServer(async(req,res)=>{
     let params;
     try{params=parsePvgisParams(url.searchParams);}catch(error){return send(res,400,{error:error.message});}
     try{return send(res,200,await getPvgis(params));}catch(error){
-      return send(res,502,{error:error.name==='TimeoutError'?'PVGIS met trop de temps à répondre. Réessayez.':error.message});
+      return send(res,502,{error:['TimeoutError','AbortError'].includes(error.name)?'PVGIS met trop de temps à répondre. Réessayez.':error.message});
     }
   }
   let path;

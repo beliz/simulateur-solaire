@@ -75,7 +75,7 @@ Les tests Node sont fournis via npm test. Un environnement Node et une vérifica
 
 ## Interface et PDF (v0.3)
 
-Cinq onglets à grandes icônes : situation, panneaux, batterie, autoconsommation, prix de l’énergie. Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification de configuration masque les anciens résultats et invalide leur export ; le sélecteur de durée dans les résultats les recalcule immédiatement. L’export télécharge un véritable PDF de 6 à 8 pages selon la durée choisie, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
+Six onglets à grandes icônes : situation, panneaux, batterie, autoconsommation, prix de l’énergie et Ma Simulation (étape finale accentuée). Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification de configuration masque les anciens résultats et invalide leur export ; le sélecteur de durée dans les résultats les recalcule immédiatement. L’export télécharge un véritable PDF de 6 à 8 pages selon la durée choisie, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
 
 Sous PowerShell, après mise à jour :
 
@@ -120,3 +120,21 @@ Les images de carte proviennent directement de `https://tile.openstreetmap.org`.
 « Prix de l’énergie » réunit le tarif hors abonnement et son évolution annuelle. Historique officiel Eurostat : 30 moyennes annuelles 1996–2025 de l’IPCH électricité France, base 2015 = 100. Snapshot et URL d’extraction dans `src/data/electricity-history.js` ; réponse source archivée dans `docs/data/electricity-hicp-1996-2025.json`. Il ne s’agit pas de 30 tarifs en €/kWh : l’indice couvre notamment les charges fixes. Il est donc tracé sur une échelle séparée de la projection tarifaire en pointillés, pour éviter un raccord trompeur.
 
 La projection reste fondée sur le prix saisi : année 1 = prix actuel, année n = prix × (1 + évolution)^(n−1), exactement comme dans le moteur financier. L’historique sert de contexte, il ne détermine pas automatiquement la hausse future et ne participe pas aux économies calculées. Le tarif reste modifiable même hors ligne. Les prévisualisations sont séparées dans `src/ui/input-previews.js` et `src/ui/input-charts.js`.
+
+## Résultats et recherche de communes
+
+Le dernier onglet « Ma Simulation » contient le bouton de calcul, le résumé sans phrase supplémentaire ni nombre de batteries, les résultats et les exports. L’investissement initial total inclut le coût solaire et, si activée, la batterie ; entretien et remplacements futurs restent séparés. Le PDF inclut également cet investissement. Toute modification pertinente invalide les anciens résultats.
+
+L’historique est divisé à partir de 1996 en intervalles de cinq ans. Variation cumulée = (indice final / indice initial − 1) × 100. Le dernier intervalle 2021–2025 n’a que quatre ans et est identifié comme tel ; aucune année manquante n’est inventée.
+
+Recherche de ville ou code postal sur demande avec l’API officielle `geo.api.gouv.fr/communes`, limitée à huit suggestions, avec département et codes postaux. Aucune géolocalisation automatique. Le centre de commune sélectionné met à jour simultanément les deux coordonnées et recentre la carte ; l’emplacement précis doit être ajusté. Les requêtes échouées n’effacent pas les coordonnées. Une nouvelle saisie annule les résultats en attente. L’API reçoit le texte recherché et l’adresse IP ; service distinct de PVGIS. Documentation : https://geo.api.gouv.fr/decoupage-administratif/communes
+
+Les prévisions publiques RTE (2035 et 2050–2060) et CRE (réseaux jusqu’en 2040) sont accessibles depuis l’onglet énergie. Leurs périmètres ne sont pas un tarif résidentiel TTC garanti : elles ne préremplissent pas une hausse annuelle du prix du kWh.
+
+## Surcharge PVGIS
+
+Les appels sortants (y compris les nouvelles tentatives) sont espacés d’au moins 125 ms par processus serveur : au plus 8 départs/seconde. Un calcul fait au maximum 3 tentatives au total, avec délais progressifs et aléatoires sur erreurs réseau, HTTP 429, 529, 502, 503 ou 504. Un `Retry-After` valide impose un délai commun aux appels ; s’il dépasse le budget de 25 secondes, la requête échoue avec un message et ne retente pas prématurément. Les erreurs 4xx non transitoires ne sont pas répétées. Cache de 24 h, déduplication des demandes identiques et plafond de 8 calculs simultanés conservés. Si le service reste indisponible, aucune production factice n’est substituée.
+
+Les limites internes sont par processus ; un déploiement multi-instance doit mutualiser le cache et le régulateur si les instances partagent une IP sortante. Le quota local de 20 demandes/minute utilise l’adresse du pair TCP : derrière un proxy, il est global au proxy tant qu’une politique de proxy de confiance n’est pas configurée. Ne pas faire confiance arbitrairement à X-Forwarded-For.
+
+PVGIS public n’annonce pas de formule payante à quota augmenté ni de SLA commercial. Pour un besoin spécifique, contacter l’équipe JRC-PVGIS@ec.europa.eu, sans présumer d’une dérogation. Documentation : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en

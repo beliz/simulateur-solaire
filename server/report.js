@@ -55,12 +55,13 @@ export async function generateReport(config){
   doc.roundedRect(42,194,511,112,10).fill('#edf6f2');
   row('Consommation annuelle',kwh(s.annualConsumption)+'/an',210);
   row('Puissance photovoltaïque',f(s.peakWatts)+' Wc',232);
-  row('Stockage utilisable',s.batteryCount?s.batteryCount+' batterie(s), '+kwh(s.capacity):'Sans batterie',254);
+  row('Stockage utilisable',s.batteryCount?kwh(s.capacity):'Sans batterie',254);
   row('Autoconsommation utile retenue',pct(s.actualRate)+' (demandée : '+pct(s.requestedRate)+')',276);
   section('Résultats de la première année',329);
   row('Économies d’électricité avant entretien',euro(r.firstYear.useful*c.price),356,green);
   row('Besoins couverts par le solaire',pct(r.firstYear.autonomy),379);
   row('Électricité achetée au réseau',kwh(t.grid),402);
+  row('Investissement initial total',euro(c.solarCost+(c.batteryEnabled?c.batteryCost:0)),425,gold);
   section('Consommation et production mensuelles',449);
   chart(true,481,175);
   text('Or : direct   /   Violet : batterie   /   Gris : réseau   /   Courbe verte : production',42,690,9,muted);

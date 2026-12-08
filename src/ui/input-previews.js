@@ -1,10 +1,11 @@
 import {distributeAnnual,MONTHS,sum} from '../domain/simulation.js';
 import {fmt} from './format.js';
-import {consumptionPreview,energyLineChart,priceProjection} from './input-charts.js';
+import {consumptionPreview,energyLineChart,priceProjection,historyPeriods} from './input-charts.js';
 import {ELECTRICITY_HISTORY} from '../data/electricity-history.js';
 export function setupInputPreviews(root=document){
   const $=id=>root.getElementById(id),history=ELECTRICITY_HISTORY;
   $('energy-history').innerHTML=energyLineChart(history.points.map(p=>({year:p.year,value:p.index})));
+  $('history-periods').innerHTML=historyPeriods(history.points.map(p=>({year:p.year,value:p.index}))).map(p=>'<div><span>'+p.from+'–'+p.to+'</span><strong>'+(p.change>0?'+':'')+fmt(p.change,1)+' %</strong><small>sur '+p.years+' ans</small></div>').join('');
   const source=root.createElement('a');source.href=history.url;source.target='_blank';source.rel='noopener noreferrer';source.textContent=history.source+' · '+history.points[0].year+'–'+history.points.at(-1).year;
   $('energy-history-source').replaceChildren(source,root.createTextNode(' · Données récupérées le 08/12/2026. Années complètes ; 2026 n’est pas encore incluse.'));
   $('energy-history-table').innerHTML='<caption>Indice annuel des prix de l’électricité en France, base 2015 = 100</caption><thead><tr><th>Année</th><th>Indice</th></tr></thead><tbody>'+history.points.map(p=>'<tr><th scope="row">'+p.year+'</th><td>'+fmt(p.index,2)+'</td></tr>').join('')+'</tbody>';
