@@ -84,10 +84,11 @@ export async function generateReport(config){
     ['Pertes globales PVGIS',pct(c.location.loss/100)+(c.productionMode==='manual'?' (non appliquées à la saisie)':'')],
     ['Taux direct demandé / retenu',pct(c.directRate)+' / '+pct(r.firstYear.directRate)],
     ['Taux batterie demandé / retenu',pct(c.batteryEnabled?c.batteryRate:0)+' / '+pct(r.firstYear.batteryRate)],
-    ['Batteries / capacité utilisable',s.batteryCount?s.batteryCount+' / '+kwh(c.capacity):'Sans batterie'],
+    ['Capacité accessible / totale',s.batteryCount?kwh(s.capacity)+' / '+kwh(c.capacity):'Sans batterie'],
     ['Rendement aller-retour',c.batteryEnabled?pct(c.efficiency):'Sans objet'],
     ['Sollicitation annuelle',c.batteryEnabled?f(r.firstYear.cycles,1)+' cycles équivalents':'Sans objet'],
-    ['Baisse de production / capacité par an',pct(c.degradation)+' / '+(c.batteryEnabled?pct(c.batteryFade):'sans objet')],
+    ['Vieillissement solaire / batterie', 'Inclus dans pertes / '+(c.batteryEnabled?pct(c.batteryFade)+'/an':'sans objet')],
+    ['Préservation batterie',c.batteryEnabled&&c.preservation?c.socMin+'–'+c.socMax+' % ; au plus 1 parcours/jour':'Désactivée'],
   ];specs.forEach((v,i)=>row(...v,159+i*25));
   doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
   const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],[costs.canCompare?'Panneaux, onduleur et accessoires':'Kit et accessoires hors kit',euro(costs.canCompare?costs.solar:costs.total)],['Coût de la batterie',costs.canCompare?euro(costs.battery):'Inclus dans le kit'],['Remplacement batterie',c.batteryEnabled&&c.replacementMode==='cycles'?'Au seuil de cycles : '+euro(c.replacementCost)+' par remplacement':'Aucun remplacement programmé']];

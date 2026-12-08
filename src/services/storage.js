@@ -7,7 +7,7 @@ export function loadState() {
     const saved=JSON.parse(localStorage.getItem(KEY));
     if(!saved || saved.version!==SCHEMA_VERSION) return freshState();
     const state={...freshState(),...saved,location:{...freshState().location,...saved.location}};
-    delete state.maintenance;delete state.batteryMaintenance;delete state.replacementYear;
+    state.degradation=0;delete state.maintenance;delete state.batteryMaintenance;delete state.replacementYear;
     state.baseConsumption=saved.baseConsumption??saved.consumption;
     state.consumption=withVehicle(state.baseConsumption,state);
     validateConfig(state);

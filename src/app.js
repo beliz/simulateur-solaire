@@ -1,3 +1,5 @@
+import {panelPreview} from './ui/panel-preview.js';
+import {setupKits} from './ui/kits.js';
 import {lifetimeLabel} from './domain/lifetime.js';
 import {investment} from './domain/costs.js';
 import {setupPricing} from './ui/pricing.js';
@@ -9,7 +11,7 @@ import {setupTabs} from './ui/tabs.js';
 import {reportSummary} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
 import {freshState} from './data/defaults.js';
-import {CATALOG,applyPreset,productLink} from './data/catalog.js';
+import {applyPreset} from './data/catalog.js';
 import {loadState,saveState} from './services/storage.js';
 import {fetchProduction,locationKey} from './services/pvgis.js';
 import {monthlyChart,financeChart} from './ui/charts.js';
@@ -20,13 +22,13 @@ renderEvidence();
 const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
 const tabs=setupTabs();
-const numericFields=['panelLifetimeYears','batteryLifetimeCycles','batteryCount','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost','evKm','evEfficiency','evHomeShare','replacementCost'];
-const percentFields=['directRate','batteryRate','efficiency','degradation','batteryFade','priceGrowth'];
+const numericFields=['panelLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost','evKm','evEfficiency','evHomeShare','replacementCost'];
+const percentFields=['directRate','batteryRate','efficiency','batteryFade','priceGrowth'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts','loss'];
 const form=$('project-form');
 const pricing=setupPricing(form,values=>Object.assign(state,values));
 let locationMap=null;
-$('preset').replaceChildren(...CATALOG.map(p=>new Option(p.label,p.id)));
+const kits=setupKits(form,id=>{state=applyPreset(state,id);fillInputs();refresh();});
 function createMonthInputs(container,prefix) {
   const fragment=document.createDocumentFragment();
   MONTHS.forEach((month,i)=>{
@@ -41,7 +43,7 @@ createMonthInputs($('consumption-months'),'cons');
 createMonthInputs($('production-months'),'prod');
 const refreshPreviews=setupInputPreviews();
 function fillInputs() {
-  $('preset').value=state.catalogId||'custom';
+  kits.sync(state.catalogId||'custom');$('preservation').checked=state.preservation===true;
   $('inverterType').value=state.inverterType??'panels';
   pricing.sync(state.kitCost??0,state.pricingMode??'detailed');
   $('studyYears').value=state.studyYears??10;
@@ -75,8 +77,10 @@ function updateVisibility() {
   document.querySelectorAll('.battery-money,.battery-budget').forEach(e=>e.hidden=!enabled);
   for(const id of ['annual','profile']) $(id).disabled=monthly;
   for(let i=0;i<12;i++) {$('cons-'+i).disabled=!monthly;$('prod-'+i).disabled=pvgis;}
-  for(const key of ['tilt','azimuth','loss']) $(key).disabled=!pvgis;
-  for(const key of ['batteryLifetimeCycles','batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
+  $('soc-fields').hidden=!$('preservation').checked;
+  $('socMax').setCustomValidity(enabled&&$('preservation').checked&&$('socMin').valueAsNumber>=$('socMax').valueAsNumber?'La charge maximale doit dépasser la charge minimale.':'');
+  for(const key of ['socMin','socMax'])$(key).disabled=!enabled||!$('preservation').checked;
+  for(const key of ['batteryLifetimeCycles','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
   $('replacementCost').disabled=!enabled||$('replacementMode').value!=='cycles';
   $('replacement-cost-fields').hidden=$('replacementCost').disabled;
   const kit=state.pricingMode==='kit';
@@ -86,6 +90,7 @@ function updateVisibility() {
   document.querySelectorAll('[data-kit-cost]').forEach(input=>input.disabled=!kit);
 }
 function readInputs() {
+  state.preservation=$('preservation').checked;state.degradation=0;
   state.inverterType=$('inverterType').value;
   state.annual=$('annual').valueAsNumber;
   state.evMode=$('evMode').value;state.replacementMode=$('replacementMode').value;
@@ -155,7 +160,7 @@ function renderResults() {
   const source=state.productionMode==='pvgis'?'PVGIS 5.3, relevé le '+new Date(state.productionSource.retrievedAt).toLocaleDateString('fr-FR'):
     state.manualEdited?'Production mensuelle saisie manuellement':'Production illustrative : remplacez les valeurs avant toute décision';
   $('assumptions').textContent=source+'. Production : '+energy(t.production)+'. Consommation : '+energy(t.consumption)+'. Prix du kWh : '+fmt(state.price,3)+' €. Évolution annuelle du tarif : '+percent(state.priceGrowth)+
-    '. Étude : '+horizon+' ans. Durée des panneaux : '+state.panelLifetimeYears+' ans. Seuil batterie : '+state.batteryLifetimeCycles+' cycles. Dégradation solaire : '+percent(state.degradation)+'/an. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité de batterie sert à calculer les cycles équivalents, pas à garantir le taux choisi. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
+    '. Étude : '+horizon+' ans. Durée des panneaux : '+state.panelLifetimeYears+' ans. Seuil batterie : '+state.batteryLifetimeCycles+' cycles. Vieillissement solaire inclus dans les pertes globales, sans baisse annuelle supplémentaire. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité sert au calcul des cycles. Si la préservation est activée, le stockage est plafonné à un parcours de la plage de charge par jour ; le taux choisi n’est pas garanti. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
 }
 function refresh(calculate=false) {
   if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;$('simulation-empty').hidden=false;}
@@ -183,15 +188,10 @@ function refresh(calculate=false) {
     const badge=$('source-badge');
     badge.classList.toggle('verified',state.productionMode==='pvgis' && state.productionSource?.key===locationKey(state.location));
     badge.textContent=state.productionMode==='pvgis'?'Estimation PVGIS':state.manualEdited?'Production saisie':'Données d’exemple';
-    const preset=CATALOG.find(p=>p.id===state.catalogId);
-    const description=$('preset-description');description.replaceChildren();
-    $('battery-specs').textContent='Capacité totale utilisable pour l’ensemble des batteries.';
-    if(preset?.source){
-      const note=document.createElement('p');note.textContent=preset.model+' · '+preset.batteryCount+' batterie(s) · '+fmt(preset.nominalUnitKWh*preset.batteryCount,2)+' kWh nominaux. Capacité utilisable préremplie à 90 % du nominal : hypothèse modifiable. Prix conservés : renseignez votre devis.';
-      description.append(note);
-      const target=productLink(preset);if(target){const link=document.createElement('a');link.href=target.url;link.target='_blank';link.rel=target.affiliated?'sponsored noopener noreferrer':'noopener noreferrer';link.className='product-link';link.textContent='Voir ce kit EcoFlow ↗';description.append(link);if(target.affiliated){const disclosure=document.createElement('small');disclosure.className='affiliate-note';disclosure.textContent='Lien affilié : un achat peut rémunérer le site.';description.append(disclosure);}}
-      $('battery-specs').textContent='LFP · '+fmt(preset.cycles)+' cycles annoncés à '+percent(preset.capacityRetention)+' de capacité restante. Rendement et vieillissement : hypothèses de calcul, pas garanties constructeur. Limite réseau 800 W non simulée par le bilan mensuel.';
-    }
+    $('panel-preview').innerHTML=panelPreview(state.location.tilt,state.location.azimuth);
+    $('soc-summary').textContent='Capacité accessible : '+fmt(state.capacity*(state.preservation?(state.socMax-state.socMin)/100:1),2)+' kWh sur '+fmt(state.capacity,2)+' kWh.';
+    kits.sync(state.catalogId);
+    $('battery-specs').textContent='Capacité utilisable totale avant restriction de charge. Les performances constructeur ne sont pas une garantie de durée réelle.';
     $('save-state').textContent=saveState(state)?'Sauvegarde sur cet appareil':'Sauvegarde locale indisponible';
     if(state.productionMode==='pvgis' && (!state.productionSource || state.productionSource.key!==locationKey(state.location))) {
       $('production-status').textContent='Cliquez sur « Calculer la production PVGIS » pour ces paramètres.';
@@ -210,9 +210,9 @@ function refresh(calculate=false) {
 }
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
-  if(event.target.id==='city-query')return;
+  if(event.target.id==='city-query'||event.target.closest('[data-kit-picker]'))return;
   if(event.target.id.startsWith('prod-')) state.manualEdited=true;
-  if(['panelCount','panelWatts','capacity','batteryCount'].includes(event.target.id)){state.catalogId='custom';$('preset').value='custom';}
+  if(['panelCount','panelWatts','capacity'].includes(event.target.id)){state.catalogId='custom';kits.sync('custom');}
   refresh();
 });
 form.addEventListener('change',event=>{
@@ -222,9 +222,6 @@ form.addEventListener('change',event=>{
     state.baseConsumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
   }
   if(id==='consumption-mode' && event.target.value==='annual') $('annual').value=Math.round(sum(state.baseConsumption));
-  if(id==='preset') {
-    state=applyPreset(state,event.target.value);fillInputs();
-  }
   refresh();
 });
 async function updateProduction(){
@@ -258,7 +255,7 @@ $('export').addEventListener('click',()=>{
   const rows=[['Clair solaire — estimation mensuelle, sans simulation horaire'],
     ['Source',state.productionMode==='pvgis'?'PVGIS 5.3':state.manualEdited?'Saisie manuelle':'EXEMPLE'],
     ['Taux direct demandé',state.directRate],['Taux batterie demandé',state.batteryEnabled?state.batteryRate:0],
-    ['Mode de prix',state.pricingMode],['Investissement total EUR',investment(state).total],['Rendement batterie',state.efficiency],['Prix kWh EUR',state.price],
+    ['Mode de prix',state.pricingMode],['Investissement total EUR',investment(state).total],['Capacité accessible kWh',result.firstYear.effectiveCapacity],['Préservation batterie',state.preservation?state.socMin+'–'+state.socMax+' %':'désactivée'],['Rendement batterie',state.efficiency],['Prix kWh EUR',state.price],
     ['Mois','Consommation kWh','Production kWh','Direct kWh','Batterie utile kWh','Charge kWh','Pertes kWh','Surplus kWh','Réseau kWh'],
     ...result.firstYear.months.map((m,i)=>[MONTHS[i],...['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>m[k].toFixed(2).replace('.',','))]),
     [],['Année','Économie directe EUR','Économie batterie EUR','Remplacement EUR','Cumul panneaux EUR','Cumul avec batterie EUR'],

@@ -9,8 +9,8 @@ export function productLink(product){
 }
 export function applyPreset(state,id){
   const p=CATALOG.find(p=>p.id===id);
-  if(!p || !p.location)return {...state,catalogId:'custom'};
-  return {...state,catalogId:p.id,location:{...state.location,...p.location},batteryEnabled:true,
+  if(!p || p.id==='custom')return {...state,catalogId:'custom'};
+  return {...state,catalogId:p.id,inverterType:p.inverterType||'battery',location:{...state.location,...(p.location?.panelCount?p.location:{})},batteryEnabled:true,
     batteryCount:p.batteryCount,capacity:p.capacity,batteryLifetimeCycles:p.cycles,
     productionMode:'pvgis',productionSource:null};
 }

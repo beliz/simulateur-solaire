@@ -48,3 +48,17 @@ export function historyPeriods(points){
   }
   return periods;
 }
+
+export function tariffChart(history,projection){
+ const points=[...history,...projection];if(!points.length)return '';
+ const {y,svg}=frame(Math.max(...points.map(p=>p.value)),'€/kWh TTC',3);
+ const from=2000,to=2056,x=year=>L+(year-from)/(to-from)*(W-L-R);
+ let body=svg;
+ for(const [series,color,dashed] of [[history,green,false],[projection,gold,true]]){
+   body+='<polyline points="'+series.map(p=>x(p.year)+','+y(p.value)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="3"'+(dashed?' stroke-dasharray="7 5"':'')+'/>';
+   for(const p of series)body+='<circle cx="'+x(p.year)+'" cy="'+y(p.value)+'" r="3" fill="'+color+'"><title>'+p.year+' : '+fmt(p.value,4)+' €/kWh TTC</title></circle>';
+ }
+ for(const year of [2000,2010,2020,2027,2035,2045,2056])body+='<text x="'+x(year)+'" y="'+(H-13)+'" text-anchor="middle">'+year+'</text>';
+ body+='<line x1="'+x(2026.5)+'" x2="'+x(2026.5)+'" y1="'+T+'" y2="'+(H-B)+'" class="history-divider"/>';
+ return wrap(body,'Tarif Bleu Base 6 kVA de 2000 à 2026 ; votre hypothèse en pointillés de 2027 à 2056.');
+}

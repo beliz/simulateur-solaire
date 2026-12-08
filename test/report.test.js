@@ -11,7 +11,7 @@ test('Chaque kit est sourcé, préremplit sa capacité et préserve le budget ut
     const c=applyPreset({...freshState(),solarCost:876,batteryCost:543},p.id);
     assert.equal(c.solarCost,876);assert.equal(c.batteryCost,543);
     assert.equal(c.productionSource,null);assert.equal(c.productionMode,'pvgis');
-    assert.equal(c.location.panelCount,p.location.panelCount);
+    assert.equal(c.location.panelCount,p.location?.panelCount??freshState().location.panelCount);
     assert.ok(Math.abs(c.capacity-p.nominalUnitKWh*p.batteryCount*p.usableFraction)<1e-10);
   }
 });
