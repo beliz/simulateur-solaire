@@ -1,6 +1,5 @@
 import {lifetimeLabel} from '../src/domain/lifetime.js';
 import {investment} from '../src/domain/costs.js';
-import {evAnnual} from '../src/domain/consumption.js';
 import {fileURLToPath} from 'node:url';
 import PDFDocument from 'pdfkit';
 import {simulate,MONTHS} from '../src/domain/simulation.js';
@@ -25,11 +24,11 @@ export async function generateReport(config){
   const c=validateReport({studyYears:10,panelLifetimeYears:30,batteryLifetimeCycles:6000,...config}),r=simulate(c),s=reportSummary(c,r),t=r.firstYear.totals;
   const costs=investment(c);
   const financeKeys=!costs.canCompare?['combined']:c.batteryEnabled?['solar','combined']:['solar'];
-  const doc=new PDFDocument({size:'A4',margin:42,bufferPages:true,info:{Title:'Simulation de rentabilité solaire',Author:'Clair solaire'}});
+  const doc=new PDFDocument({size:'A4',margin:42,bufferPages:true,info:{Title:'Simulation de rentabilité solaire',Author:'Pingouin Solaire'}});
   doc.registerFont('Body',fileURLToPath(new URL('./fonts/DejaVuSans.ttf',import.meta.url)));
   const chunks=[];const done=new Promise((resolve,reject)=>{doc.on('data',b=>chunks.push(b));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
   const text=(str,x,y,size=10,color=ink,width=510)=>{doc.font('Body').fontSize(size).fillColor(color).text(String(str).replace(/[\u202f\u00a0]/g,' '),x,y,{width,lineGap:3});};
-  const title=(str)=>{text('CLAIR SOLAIRE / SIMULATION',42,35,9,green);text(str,42,68,23);doc.moveTo(42,str.includes('\n')?122:106).lineTo(553,str.includes('\n')?122:106).strokeColor('#dce5e3').lineWidth(1).stroke();};
+  const title=(str)=>{text('PINGOUIN SOLAIRE / SIMULATION',42,35,9,green);text(str,42,68,23);doc.moveTo(42,str.includes('\n')?122:106).lineTo(553,str.includes('\n')?122:106).strokeColor('#dce5e3').lineWidth(1).stroke();};
   const section=(str,y,color=green)=>text(str,42,y,13,color);
   const row=(label,value,y,color=ink)=>{text(label,48,y,9,muted,268);text(value,323,y,10,color,222);};
   function chart(monthly,y0,height=190){
@@ -93,7 +92,6 @@ export async function generateReport(config){
   doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
   const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],[costs.canCompare?'Panneaux, onduleur et accessoires':'Kit et accessoires hors kit',euro(costs.canCompare?costs.solar:costs.total)],['Coût de la batterie',costs.canCompare?euro(costs.battery):'Inclus dans le kit'],['Remplacement batterie',c.batteryEnabled&&c.replacementMode==='cycles'?'Au seuil de cycles : '+euro(c.replacementCost)+' par remplacement':'Aucun remplacement programmé']];
   money.forEach((v,i)=>row(...v,546+i*30,gold));
-  row('Voiture électrique',c.evMode==='additional'?kwh(evAnnual(c))+'/an ajoutés':c.evMode==='included'?'Déjà incluse dans la consommation':'Non ajoutée',712);
 
   doc.addPage();title('Bilan énergétique détaillé');
   text('Première année · toutes les quantités en kWh',42,128,10,muted);
@@ -143,19 +141,16 @@ export async function generateReport(config){
   const chosenLink=productLink(preset);
   if(chosenLink){text('Voir le kit sélectionné'+(chosenLink.affiliated?' (lien affilié)':''),42,651,10,green);doc.link(42,651,511,25,chosenLink.url);}
   text('Les taux documentés sont des repères, pas une promesse pour ce logement. Les curseurs portent sur la production : 30 % direct + 40 % batterie = 70 % utiles au total. Les courbes horaires et l’état de charge ne sont pas simulés.',42,693,9,muted);
-  doc.addPage();title('Repères et mobilité électrique');
-  section('Voiture électrique',133);
-  text(c.evMode==='additional'?'Ajout au foyer : '+f(c.evKm)+' km/an × '+f(c.evEfficiency,1)+' kWh/100 km à la prise × '+pct(c.evHomeShare/100)+' de recharge à domicile = '+kwh(evAnnual(c))+'/an. Répartition égale sur 12 mois. Les pertes de recharge sont incluses dans la consommation à la prise.':c.evMode==='included'?'Recharge déjà incluse dans les consommations saisies : aucun ajout.':'Aucune consommation de véhicule ajoutée.',42,164,10,muted);
-  text('Les horaires de recharge ne sont pas simulés ; le véhicule ne modifie pas automatiquement les taux d’autoconsommation et ne restitue pas d’énergie au logement.',42,245,10,muted);
+  doc.addPage();title('Repères de consommation et production');
   section('Consommation du foyer',310);
   text('Exemples EDF : 2 personnes / 70 m², 3 200 kWh/an pour les usages courants ou 8 200 avec chauffage et eau chaude électriques. 4 personnes / 120 m² : 5 800 ou 12 000 kWh/an. Ce ne sont pas des moyennes nationales par taille de foyer. Consultez le détail dans votre espace client fournisseur.',42,340,10,muted);
   doc.link(42,340,511,80,'https://particulier.edf.fr/fr/accueil/guide-energie/electricite/estimation-consommation-electricite.html');
   section('Orientation et pertes PVGIS',445);
   text('En France métropolitaine : plein sud, environ 30–35° pour la production annuelle ; près de 60° pour favoriser l’hiver (EDF solutions solaires). Comparez les simulations pour votre lieu et vos usages.',42,475,10,muted);
   doc.link(42,475,511,60,'https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/');
-  text('Le JRC recommande 14 % de pertes système, avec une provision moyenne de vieillissement. Ajouter la baisse annuelle du simulateur à ce repère peut donc cumuler une partie des pertes. Pour éviter ce cumul, utilisez des pertes hors vieillissement documentées. Température et incidence sont calculées séparément par PVGIS.',42,565,10,muted);
+  text('Le JRC recommande 14 % de pertes système, avec une provision moyenne de vieillissement. Aucune baisse annuelle supplémentaire n’est appliquée aux panneaux. Température et incidence sont calculées séparément par PVGIS.',42,565,10,muted);
   doc.link(42,565,511,105,'https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en');
   const range=doc.bufferedPageRange();
-  for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Clair solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
+  for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Pingouin Solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
   doc.end();return done;
 }

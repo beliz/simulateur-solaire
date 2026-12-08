@@ -77,10 +77,6 @@ Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géo
 Les durées de vie des onduleurs, coûts de remplacement associés et évolutions futures de consommation ne sont pas modélisés automatiquement. Les comparaisons utilisent le même taux direct avec et sans batterie.
 
 
-## Voiture électrique et migration (v0.4)
+## Consommation et migration
 
-`baseConsumption` conserve les 12 valeurs du foyer. `consumption` contient les valeurs utilisées par le moteur. `evMode` vaut `none`, `included` ou `additional`. Dans les deux premiers cas aucun ajout ; dans le dernier : `evKm × evEfficiency / 100 × evHomeShare / 100` kWh/an, répartis en 12 parts égales. `evEfficiency` est mesurée à la prise et inclut les pertes de charge. Le scénario illustratif (12 000 km, 20 kWh/100 km) n’est pas une moyenne nationale. Les horaires ne sont pas déduits et les taux d’autoconsommation ne changent pas automatiquement. Aucun V2H/V2G.
-
-Le serveur vérifie la cohérence du total et de l’ajout pour le PDF. Les sauvegardes anciennes reprennent leur consommation comme base ; les champs d’entretien sont supprimés et l’ancienne année de remplacement est retirée, avec choix par défaut « aucun ». Les frais d’entretien ne sont plus calculés, même si un ancien client en fournit à l’API.
-
-Le repère PVGIS 14 % comprend une provision moyenne de vieillissement (JRC §5.2.5). Il reste modifiable et conservé par défaut ; l’interface et le PDF explicitent le cumul conservateur avec notre dégradation annuelle et invitent à employer des pertes hors vieillissement documentées pour éviter ce cumul.
+La consommation utilisée par le moteur reprend les 12 valeurs du foyer. Les anciennes sauvegardes sont migrées depuis `baseConsumption` : l’ancien ajout de recharge électrique est retiré, sans modifier la consommation saisie du foyer.

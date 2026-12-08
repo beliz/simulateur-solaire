@@ -32,10 +32,12 @@ test('Kit and mode edits synchronize in all three directions without losing valu
  const inputs=Array.from({length:3},()=>({value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);}}));
  const modes=Array.from({length:3},()=>({value:''}));
  const handlers={};
- const root={querySelectorAll:s=>s==='[data-kit-cost]'?inputs:modes,addEventListener:(name,fn)=>handlers[name]=fn};
+ const groups=Array.from({length:6},(_,i)=>({dataset:{budgetFields:i%2?'kit':'detailed'},hidden:false}));
+ const root={querySelectorAll:s=>s==='[data-kit-cost]'?inputs:s==='[data-pricing-mode]'?modes:groups,addEventListener:(name,fn)=>handlers[name]=fn};
  let saved;
  const pricing=setupPricing(root,values=>saved=values);
  pricing.sync(3000,'kit');
+ assert.ok(groups.every(g=>g.hidden===(g.dataset.budgetFields!=='kit')));
  for(let i=0;i<3;i++){
    inputs[i].value=String(3100+i);
    handlers.input({target:inputs[i]});
@@ -44,6 +46,7 @@ test('Kit and mode edits synchronize in all three directions without losing valu
  }
  modes[2].value='detailed';handlers.change({target:modes[2]});
  assert.ok(inputs.every(input=>input.disabled));
+ assert.ok(groups.every(g=>g.hidden===(g.dataset.budgetFields!=='detailed')));
  assert.ok(modes.every(input=>input.value==='detailed'));
  modes[0].value='kit';handlers.change({target:modes[0]});
  assert.ok(inputs.every(input=>!input.disabled&&input.value==='3102'));

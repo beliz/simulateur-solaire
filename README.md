@@ -1,4 +1,4 @@
-# Clair solaire — simulateur d’autoconsommation
+# Pingouin Solaire — simulateur d’autoconsommation
 
 Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et énergie utile restituée par la batterie. Interface en français, responsive, thème clair.
 
@@ -140,9 +140,9 @@ Les limites internes sont par processus ; un déploiement multi-instance doit mu
 PVGIS public n’annonce pas de formule payante à quota augmenté ni de SLA commercial. Pour un besoin spécifique, contacter l’équipe JRC-PVGIS@ec.europa.eu, sans présumer d’une dérogation. Documentation : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en
 
 
-### Repères, véhicule électrique et renouvellement (v0.4)
+### Repères et renouvellement
 
-Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Option véhicule déjà inclus ou supplémentaire (km/an, kWh/100 km à la prise, part à domicile), sans double comptage après sauvegarde. Aucun entretien annuel ; batterie renouvelable à son seuil de cycles selon la convention mensuelle documentée dans `docs/MODEL.md`. Le PDF reprend les paramètres véhicule et les nouvelles sources.
+Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Aucun entretien annuel ; batterie renouvelable à son seuil de cycles selon la convention mensuelle documentée dans `docs/MODEL.md`. Les repères sont accessibles par les boutons « Aidez-moi » à côté des champs.
 
 
 ### Prix des équipements et du kit

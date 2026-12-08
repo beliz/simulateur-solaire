@@ -1,5 +1,4 @@
 import {investment} from './costs.js';
-import {evAnnual,withVehicle} from './consumption.js';
 /**
  * Pure monthly energy and 10/20/30-year cash-flow model, independent of UI and providers.
  * Rates are fractions of PV production. Battery output is AFTER round-trip losses.
@@ -29,11 +28,6 @@ export function validateConfig(c) {
   investment(c);
   energySeries(c.production,'Production');
   energySeries(c.consumption,'Consommation');
-  evAnnual(c);
-  if(c.evMode==='additional'){
-    const expected=withVehicle(energySeries(c.baseConsumption,'Consommation du foyer'),c);
-    if(expected.some((v,i)=>Math.abs(v-c.consumption[i])>1e-6))throw new RangeError('Consommation véhicule incohérente');
-  }
   number(c.directRate,'Autoconsommation directe',0,1);
   number(c.batteryRate,'Autoconsommation batterie',0,1);
   if(typeof c.batteryEnabled !== 'boolean') throw new TypeError('Batterie invalide');

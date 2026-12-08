@@ -19,7 +19,7 @@ test('HTTP : interface, modules, routes privées et validation API',async(t)=>{
   });
   const base='http://127.0.0.1:'+port;
   const home=await fetch(base);
-  assert.equal(home.status,200);assert.match(await home.text(),/Clair solaire/);
+  assert.equal(home.status,200);assert.match(await home.text(),/Pingouin Solaire/);
   assert.match(home.headers.get('content-security-policy'),/default-src 'self'/);
   assert.match(home.headers.get('content-security-policy'),/img-src[^;]*https:\/\/tile\.openstreetmap\.org/);
   assert.equal(home.headers.get('referrer-policy'),'strict-origin-when-cross-origin');

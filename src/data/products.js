@@ -19,3 +19,8 @@ PRODUCTS.push(...stream5000.map(([id,model,panels,batteries,image])=>{
 
 const legacyImages=['ecoflow-stream-ultra-pro-1167013291_530x530.png?v=1748749323','ecoflow-stream-ultra-pro-max-1174678951_530x530.png?v=1761567319','ecoflow-stream-ultra-pro-max-1182456156_530x530.png?v=1770347165'];
 PRODUCTS.slice(0,3).forEach((p,i)=>{p.image='https://fr.ecoflow.com/cdn/shop/files/'+legacyImages[i];});
+
+// Prix TTC des lots explicitement affichés sur les pages fabricant le 08/12/2026.
+// null = variante historique sans prix public vérifiable, jamais un prix nul.
+const prices={'ecoflow-5000':1699,'ecoflow-5000-eb':2798,'ecoflow-5000-4':2199,'ecoflow-5000-8':2899,'ecoflow-5000-2eb-8':5259,'ecoflow-ac5000':1499,'ecoflow-ac5000-eb':2698,'ecoflow-ac5000-2eb':3897,'ecoflow-2ac5000':2998};
+PRODUCTS.forEach(p=>{p.price=prices[p.id]??null;p.priceCheckedAt='2026-12-08';});

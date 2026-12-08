@@ -5,6 +5,7 @@ export function setupPricing(root,onChange){
   function sync(value,mode){
     kits.forEach(input=>{input.value=value;input.disabled=mode!=='kit';});
     modes.forEach(input=>input.value=mode);
+    syncBudgetVisibility(root,mode);
   }
   function handle(event){
     const target=event.target;
@@ -16,4 +17,8 @@ export function setupPricing(root,onChange){
   root.addEventListener('input',handle);
   root.addEventListener('change',handle);
   return {sync};
+}
+
+export function syncBudgetVisibility(root,mode){
+  for(const group of root.querySelectorAll('[data-budget-fields]'))group.hidden=group.dataset.budgetFields!==mode;
 }

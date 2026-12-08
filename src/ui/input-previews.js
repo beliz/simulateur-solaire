@@ -1,4 +1,3 @@
-import {withVehicle,evAnnual} from '../domain/consumption.js';
 import {distributeAnnual,MONTHS,sum} from '../domain/simulation.js';
 import {fmt} from './format.js';
 import {consumptionPreview,tariffChart} from './input-charts.js';
@@ -10,12 +9,11 @@ export function setupInputPreviews(root=document){
   return function refreshPreviews(){
     const monthly=$('consumption-mode').value==='monthly';
     const baseInputs=monthly?MONTHS.map((_,i)=>$('cons-'+i)):[$('annual')];
-    const ev={evMode:$('evMode').value,...Object.fromEntries(['evKm','evEfficiency','evHomeShare'].map(k=>[k,$(k).valueAsNumber]))};
-    const inputs=[...baseInputs,...(ev.evMode==='additional'?['evKm','evEfficiency','evHomeShare'].map(k=>$(k)):[])];
+    const inputs=baseInputs;
     if(inputs.every(el=>el.checkValidity()&&Number.isFinite(el.valueAsNumber))){
-      const values=withVehicle(monthly?baseInputs.map(el=>el.valueAsNumber):distributeAnnual($('annual').valueAsNumber,$('profile').value),ev);
+      const values=monthly?baseInputs.map(el=>el.valueAsNumber):distributeAnnual($('annual').valueAsNumber,$('profile').value);
       $('consumption-preview').innerHTML=consumptionPreview(values);
-      $('consumption-preview-note').textContent=fmt(sum(values))+' kWh/an'+(ev.evMode==='additional'?' (dont '+fmt(evAnnual(ev))+' kWh de recharge ajoutés)':'')+' · '+(monthly?'Vos 12 valeurs mensuelles.':'Répartition indicative selon le profil choisi, pas une mesure de vos usages.');
+      $('consumption-preview-note').textContent=fmt(sum(values))+' kWh/an';
     }else{
       $('consumption-preview').replaceChildren();$('consumption-preview-note').textContent='Renseignez une consommation valide pour afficher l’aperçu.';
     }

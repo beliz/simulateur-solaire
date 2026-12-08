@@ -30,3 +30,11 @@ Appel conservé côté serveur : la documentation officielle exclut les requête
 
 ## Vérification
 Tests métier et PDF exécutés localement. Le contrôle HTTP est exécuté par GitHub Actions : les connexions HTTP locales depuis les outils de cette session sont bloquées (EACCES / timeout).
+
+## Simplification de l’interface — 08/12/2026
+Nom : Pingouin Solaire. Titre : « Le solaire, c'est rentable ? ».
+Sélection native unique par onglet, photo du kit choisi et lien fabricant. Galerie au survol supprimée.
+Le choix d’un kit active la batterie, le mode global et le prix du catalogue dans les trois onglets. Les champs des autres modes sont masqués avec leurs libellés, les montants détaillés restent conservés.
+Neuf prix de lots vérifiés le 08/12/2026. Quatre variantes historiques sans prix confirmé (Pro 2×450, Ultra 4×450, Ultra+AC Pro 4×450, STREAM 5000+extension+8×500) restent disponibles mais demandent une saisie ; aucune valeur n’est inventée ni reprise du kit précédent.
+Onglets sur sept colonnes dès 901 px, défilement horizontal en dessous. Repères derrière les boutons « Aidez-moi ».
+Fonction véhicule retirée des formulaires, calculs et PDF. La migration reprend les consommations du foyer avant ajout véhicule et supprime les anciennes propriétés associées.

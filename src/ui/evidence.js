@@ -3,7 +3,7 @@ const link=key=>'<a href="'+SOURCES[key].url+'" target="_blank" rel="noopener no
 export function renderEvidence(){
   document.getElementById('self-consumption-evidence').innerHTML=
     '<p><strong>Sans optimisation ni batterie :</strong> EDF solutions solaires donne un ordre de grandeur de 30 à 40 %. C’est un repère commercial, pas une moyenne nationale mesurée. '+link('edf')+'.</p>'+
-    '<p><strong>Avec optimisation, sans batterie :</strong> décaler le chauffe-eau, la recharge du véhicule ou les appareils en journée peut augmenter le taux. L’ADEME recommande ces usages flexibles, sans donner de gain universel en points. '+link('ademe')+'.</p>'+
+    '<p><strong>Avec optimisation, sans batterie :</strong> décaler le chauffe-eau, les appareils en journée peut augmenter le taux. L’ADEME recommande ces usages flexibles, sans donner de gain universel en points. '+link('ademe')+'.</p>'+
     '<p>Le dimensionnement compte beaucoup. Exemples simulés publiés par Hespul avec AutoCalSol : les usages de jour et d’été se situent plutôt en haut des fourchettes, ceux de nuit et d’hiver plutôt en bas.</p>'+
     '<div class="table-wrap"><table><caption>Exemples de taux d’autoconsommation</caption><thead><tr><th>Consommation / an</th><th>3 kWc</th><th>6 kWc</th></tr></thead><tbody>'+
     HESPUL_EXAMPLES.map(v=>'<tr><td>'+v.consumption+' kWh</td><td>'+v.at3+'</td><td>'+v.at6+'</td></tr>').join('')+'</tbody></table></div><p>'+link('hespul')+'. Ces simulations ne mesurent pas un gain avant/après optimisation chez un même foyer.</p>'+
