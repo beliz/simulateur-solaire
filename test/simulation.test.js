@@ -39,24 +39,23 @@ test('Surplus insuffisant : pertes prises une seule fois',()=>{
   const r=calculateYear({...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),directRate:0.8,batteryRate:1,efficiency:0.9});
   near(r.months[0].battery,18);near(r.months[0].losses,2);near(r.months[0].unused,0);
 });
-test('Amortissement, frais, gain incrémental et remplacement',()=>{
+test('Amortissement et gain incrémental sans anciens frais d’entretien',()=>{
   const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),
     directRate:0.5,batteryRate:0.3,solarCost:300,batteryCost:200,price:1,degradation:0,batteryFade:0,
     maintenance:100,batteryMaintenance:10,replacementYear:2,replacementCost:150};
   const r=simulate(c);
-  near(r.rows[1].solar,200);near(r.payback.solar,0.6);
-  near(r.rows[2].replacement,150);
+  near(r.rows[1].solar,300);near(r.payback.solar,0.5);
+  near(r.rows[2].replacement,0);
   for(const row of r.rows) near(row.incremental,row.combined-row.solar);
   near(r.rows[1].batterySaving,360);
 });
-test('Un remplacement restaure la capacité au début de son année',()=>{
-  const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),batteryFade:0.1,replacementYear:3};
+test('Sans remplacement le vieillissement continue malgré une ancienne année enregistrée',()=>{
+  const c={...freshState(),batteryFade:0.1,replacementYear:3};
   near(calculateYear(c,2).effectiveCapacity,4.5);
-  near(calculateYear(c,3).effectiveCapacity,5);
-  near(calculateYear(c,3).totals.battery,calculateYear(c,1).totals.battery*(1-c.degradation)**2);
+  near(calculateYear(c,3).effectiveCapacity,4.05);
 });
 test('Les données invalides sont refusées',()=>{
-  for(const patch of [{price:NaN},{capacity:0},{efficiency:0},{production:[1]},{directRate:1.1},{replacementYear:1.5}])
+  for(const patch of [{price:NaN},{capacity:0},{efficiency:0},{production:[1]},{directRate:1.1},{replacementMode:'year'}])
     assert.throws(()=>simulate({...freshState(),...patch}));
 });
 test('Paramètres PVGIS bornés et explicites',()=>{

@@ -19,26 +19,33 @@ test('Les panneaux cessent de produire après la durée choisie',()=>{
   assert.ok(r.years[11].totals.production>0);near(r.years[12].totals.production,0);
   near(r.years[12].totals.grid,r.years[12].totals.consumption);
 });
-test('Seuil batterie fractionné dans un mois, puis arrêt ; remplacement et coût explicites',()=>{
+test('Seuil atteint : arrêt sans renouvellement, renouvellements répétés sinon',()=>{
   const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),
-    batteryLifetimeCycles:5,capacity:1,batteryFade:0,degradation:0,batteryRate:0.2,studyYears:30,replacementYear:3,replacementCost:123};
-  const r=simulate(c);
-  near(r.years[0].totals.battery,5);near(r.years[1].totals.battery,0);near(r.years[2].totals.battery,5);
-  near(r.years[2].cycles,5);near(r.rows[3].replacement,123);assert.equal(r.retirements.length,2);
-  assert.deepEqual(calculateYear(c,3),r.years[2]);
+    batteryLifetimeCycles:5,capacity:1,batteryFade:0,degradation:0,batteryRate:0.2,studyYears:30,replacementCost:123};
+  const stopped=simulate(c);
+  near(stopped.years[0].totals.battery,5);near(stopped.years[1].totals.battery,0);
+  const r=simulate({...c,replacementMode:'cycles'});
+  near(r.years[0].totals.battery,60);near(r.years[1].totals.battery,60);
+  near(r.years[0].cycles,60);near(r.rows[1].replacement,11*123);near(r.rows[2].replacement,12*123);
+  assert.deepEqual(calculateYear({...c,replacementMode:'cycles'},3),r.years[2]);
+});
+test('Aucun achat après la fin des panneaux, sans batterie ou sans besoin de recharge',()=>{
+  const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),batteryLifetimeCycles:1,capacity:1,replacementMode:'cycles',panelLifetimeYears:1};
+  const r=simulate(c);assert.ok(r.rows[1].replacement>0);assert.ok(r.rows.slice(2).every(y=>y.replacement===0));
+  for(const patch of [{batteryEnabled:false},{batteryRate:0},{consumption:Array(12).fill(0)}])assert.ok(simulate({...c,...patch}).rows.every(y=>y.replacement===0));
 });
 test('Conservation de tous les flux sur 30 ans avec fin de vie et remplacement',()=>{
-  const r=simulate({...freshState(),studyYears:30,panelLifetimeYears:25,batteryLifetimeCycles:400,replacementYear:15});
+  const r=simulate({...freshState(),studyYears:30,panelLifetimeYears:25,batteryLifetimeCycles:400,replacementMode:'cycles'});
   for(const y of r.years)for(const m of y.months){
     near(m.production,m.direct+m.battery+m.losses+m.unused);
     near(m.consumption,m.direct+m.battery+m.grid);
     for(const v of Object.values(m))assert.ok(v>=-1e-8);
   }
 });
-test('Remplacement hors horizon non facturé et refus des durées invalides',()=>{
-  const r=simulate({...freshState(),studyYears:10,replacementYear:20});
+test('Seuil non atteint : aucun achat et refus des durées invalides',()=>{
+  const r=simulate({...freshState(),studyYears:10,replacementMode:'cycles',batteryLifetimeCycles:100000});
   assert.ok(r.rows.every(v=>v.replacement===0));
-  for(const patch of [{studyYears:15},{panelLifetimeYears:0},{panelLifetimeYears:2.5},{batteryLifetimeCycles:0},{replacementYear:31}])
+  for(const patch of [{studyYears:15},{panelLifetimeYears:0},{panelLifetimeYears:2.5},{batteryLifetimeCycles:0},{replacementMode:'year'}])
     assert.throws(()=>simulate({...freshState(),...patch}));
 });
 test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{

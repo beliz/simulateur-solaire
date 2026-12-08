@@ -30,7 +30,7 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Batterie facultative : capacité utilisable, rendement aller-retour, coût, vieillissement simplifié.
 - Conservation des flux mensuels, surplus non rémunéré, plafonnement par les besoins.
 - Comparaison panneaux seuls / panneaux + batterie / rentabilité marginale du stockage.
-- Projection sur 10, 20 ou 30 ans, réglable dans les résultats : prix du kWh, dégradation, entretien, remplacement facultatif.
+- Projection sur 10, 20 ou 30 ans, réglable dans les résultats : prix du kWh, dégradation, remplacement au seuil de cycles facultatif.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
 - Trois kits EcoFlow sourcés : STREAM Pro 900 Wc, STREAM Ultra 1 800 Wc et STREAM Ultra + AC Pro 1 800 Wc. Capacité utilisable estimée à 90 % du nominal ; prix et rendement à vérifier par l’utilisateur.
 - Tests du domaine et validation des paramètres PVGIS.
@@ -123,7 +123,7 @@ La projection reste fondée sur le prix saisi : année 1 = prix actuel, année n
 
 ## Résultats et recherche de communes
 
-Le dernier onglet « Ma Simulation » contient le bouton de calcul, le résumé sans phrase supplémentaire ni nombre de batteries, les résultats et les exports. L’investissement initial total inclut le coût solaire et, si activée, la batterie ; entretien et remplacements futurs restent séparés. Le PDF inclut également cet investissement. Toute modification pertinente invalide les anciens résultats.
+Le dernier onglet « Ma Simulation » contient le bouton de calcul, le résumé sans phrase supplémentaire ni nombre de batteries, les résultats et les exports. L’investissement initial total inclut le coût solaire et, si activée, la batterie ; les remplacements futurs restent séparés. Le PDF inclut également cet investissement. Toute modification pertinente invalide les anciens résultats.
 
 L’historique est divisé à partir de 1996 en intervalles de cinq ans. Variation cumulée = (indice final / indice initial − 1) × 100. Le dernier intervalle 2021–2025 n’a que quatre ans et est identifié comme tel ; aucune année manquante n’est inventée.
 
@@ -138,3 +138,8 @@ Les appels sortants (y compris les nouvelles tentatives) sont espacés d’au mo
 Les limites internes sont par processus ; un déploiement multi-instance doit mutualiser le cache et le régulateur si les instances partagent une IP sortante. Le quota local de 20 demandes/minute utilise l’adresse du pair TCP : derrière un proxy, il est global au proxy tant qu’une politique de proxy de confiance n’est pas configurée. Ne pas faire confiance arbitrairement à X-Forwarded-For.
 
 PVGIS public n’annonce pas de formule payante à quota augmenté ni de SLA commercial. Pour un besoin spécifique, contacter l’équipe JRC-PVGIS@ec.europa.eu, sans présumer d’une dérogation. Documentation : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en
+
+
+### Repères, véhicule électrique et renouvellement (v0.4)
+
+Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Option véhicule déjà inclus ou supplémentaire (km/an, kWh/100 km à la prise, part à domicile), sans double comptage après sauvegarde. Aucun entretien annuel ; batterie renouvelable à son seuil de cycles selon la convention mensuelle documentée dans `docs/MODEL.md`. Le PDF reprend les paramètres véhicule et les nouvelles sources.

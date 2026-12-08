@@ -1,3 +1,4 @@
+import {evAnnual} from '../src/domain/consumption.js';
 import {fileURLToPath} from 'node:url';
 import PDFDocument from 'pdfkit';
 import {simulate,MONTHS} from '../src/domain/simulation.js';
@@ -58,7 +59,7 @@ export async function generateReport(config){
   row('Stockage utilisable',s.batteryCount?kwh(s.capacity):'Sans batterie',254);
   row('Autoconsommation utile retenue',pct(s.actualRate)+' (demandée : '+pct(s.requestedRate)+')',276);
   section('Résultats de la première année',329);
-  row('Économies d’électricité avant entretien',euro(r.firstYear.useful*c.price),356,green);
+  row('Économies d’électricité',euro(r.firstYear.useful*c.price),356,green);
   row('Besoins couverts par le solaire',pct(r.firstYear.autonomy),379);
   row('Électricité achetée au réseau',kwh(t.grid),402);
   row('Investissement initial total',euro(c.solarCost+(c.batteryEnabled?c.batteryCost:0)),425,gold);
@@ -85,8 +86,9 @@ export async function generateReport(config){
     ['Baisse de production / capacité par an',pct(c.degradation)+' / '+(c.batteryEnabled?pct(c.batteryFade):'sans objet')],
   ];specs.forEach((v,i)=>row(...v,159+i*25));
   doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
-  const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],['Panneaux, onduleur et pose',euro(c.solarCost)],['Surcoût batterie',euro(c.batteryEnabled?c.batteryCost:0)],['Entretien annuel panneaux / batterie',euro(c.maintenance)+' / '+euro(c.batteryEnabled?c.batteryMaintenance:0)],['Remplacement batterie',c.batteryEnabled&&c.replacementYear?'Début année '+c.replacementYear+' : '+euro(c.replacementCost):'Aucun remplacement programmé']];
+  const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],['Panneaux, onduleur et pose',euro(c.solarCost)],['Coût de la batterie',euro(c.batteryEnabled?c.batteryCost:0)],['Remplacement batterie',c.batteryEnabled&&c.replacementMode==='cycles'?'Au seuil de cycles : '+euro(c.replacementCost)+' par remplacement':'Aucun remplacement programmé']];
   money.forEach((v,i)=>row(...v,546+i*30,gold));
+  row('Voiture électrique',c.evMode==='additional'?kwh(evAnnual(c))+'/an ajoutés':c.evMode==='included'?'Déjà incluse dans la consommation':'Non ajoutée',712);
 
   doc.addPage();title('Bilan énergétique détaillé');
   text('Première année · toutes les quantités en kWh',42,128,10,muted);
@@ -110,12 +112,12 @@ export async function generateReport(config){
 
   doc.addPage();title('Méthode et provenance');
   section('Hypothèses du modèle',133);
-  text('Les taux sont rapportés à la production solaire et appliqués chaque mois. Les flux sont plafonnés par les besoins et le surplus disponible. La capacité de batterie sert à exprimer les cycles équivalents ; elle ne garantit pas que le taux demandé soit réalisable.\n\nLe prix d’achat est déduit en année zéro. Les économies annuelles tiennent compte du prix du kWh, du vieillissement et des frais renseignés. Les consommations restent constantes. Le remplacement éventuel restaure la capacité au début de son année et son coût est comptabilisé dans cette année.\n\nL’amortissement correspond au premier franchissement de zéro, interpolé entre deux bilans annuels. Un remplacement ultérieur peut ramener le bilan en négatif. Les montants ne sont pas actualisés. Aucun revenu de revente, recharge depuis le réseau, financement ou baisse d’abonnement n’est pris en compte.\n\nLe modèle mensuel ne simule ni la puissance maximale instantanée, ni les limites d’injection, ni l’état de charge horaire. Il ne tient pas compte des arbres et bâtiments proches.',42,164,11,muted);
+  text('Les taux sont rapportés à la production solaire et appliqués chaque mois. Les flux sont plafonnés par les besoins et le surplus disponible. La capacité de batterie sert à exprimer les cycles équivalents ; elle ne garantit pas que le taux demandé soit réalisable.\n\nLe prix d’achat est déduit en année zéro. Les économies annuelles tiennent compte du prix du kWh, du vieillissement et des remplacements. Les consommations restent constantes. Au seuil de cycles, la batterie est arrêtée pour le reste du mois. Si le renouvellement est activé, elle est remplacée au prochain mois avec un besoin de stockage ; chaque achat est facturé dans son année.\n\nL’amortissement correspond au premier franchissement de zéro, interpolé entre deux bilans annuels. Un remplacement ultérieur peut ramener le bilan en négatif. Les montants ne sont pas actualisés. Aucun revenu de revente, recharge depuis le réseau, financement ou baisse d’abonnement n’est pris en compte.\n\nLe modèle mensuel ne simule ni la puissance maximale instantanée, ni les limites d’injection, ni l’état de charge horaire. Il ne tient pas compte des arbres et bâtiments proches.',42,164,11,muted);
   section('Provenance de la production',493);
   text(source+(c.productionMode==='pvgis'?'\nPVGIS 5.3, calcul récupéré le '+String(c.productionSource.retrievedAt).slice(0,10):'\nLes valeurs mensuelles saisies sont reproduites dans le bilan énergétique.'),42,523,10,muted);
   const preset=CATALOG.find(p=>p.id===c.catalogId);
   if(preset?.source){section('Préconfiguration EcoFlow',589);text(preset.label+'\nCaractéristiques vérifiées le '+preset.verifiedAt+'. Capacité nominale : '+kwh(preset.nominalUnitKWh*preset.batteryCount)+'. Hypothèse de capacité utilisable : 90 % du nominal. Rendement et prix non certifiés par EcoFlow.\n'+preset.source,42,618,10,muted);}
-  text('Version du modèle : 0.3 · https://github.com/beliz/simulateur-solaire',42,747,8,muted);
+  text('Version du modèle : 0.4 · https://github.com/beliz/simulateur-solaire',42,747,8,muted);
   doc.addPage();title('Durées de vie et repères');
   section('Conventions de durée de vie',133);
   text('Étude : '+c.studyYears+' ans. Production arrêtée après '+c.panelLifetimeYears+' ans, sans remplacement automatique des panneaux.\nBatterie : seuil de '+f(c.batteryLifetimeCycles)+' cycles complets équivalents. Le calcul arrête sa contribution à ce seuil jusqu’au remplacement programmé éventuel. Ce seuil est une convention économique, pas une prédiction de panne. Le vieillissement calendaire et les cycles sont distincts.\nRendement de 90 % : pour 1 kWh chargé, 0,9 kWh est restitué aux appareils. Les pertes ne sont comptées qu’une fois.',42,162,10,muted);
@@ -135,6 +137,18 @@ export async function generateReport(config){
   const chosenLink=productLink(preset);
   if(chosenLink){text('Voir le kit sélectionné'+(chosenLink.affiliated?' (lien affilié)':''),42,651,10,green);doc.link(42,651,511,25,chosenLink.url);}
   text('Les taux documentés sont des repères, pas une promesse pour ce logement. Les curseurs portent sur la production : 30 % direct + 40 % batterie = 70 % utiles au total. Les courbes horaires et l’état de charge ne sont pas simulés.',42,693,9,muted);
+  doc.addPage();title('Repères et mobilité électrique');
+  section('Voiture électrique',133);
+  text(c.evMode==='additional'?'Ajout au foyer : '+f(c.evKm)+' km/an × '+f(c.evEfficiency,1)+' kWh/100 km à la prise × '+pct(c.evHomeShare/100)+' de recharge à domicile = '+kwh(evAnnual(c))+'/an. Répartition égale sur 12 mois. Les pertes de recharge sont incluses dans la consommation à la prise.':c.evMode==='included'?'Recharge déjà incluse dans les consommations saisies : aucun ajout.':'Aucune consommation de véhicule ajoutée.',42,164,10,muted);
+  text('Les horaires de recharge ne sont pas simulés ; le véhicule ne modifie pas automatiquement les taux d’autoconsommation et ne restitue pas d’énergie au logement.',42,245,10,muted);
+  section('Consommation du foyer',310);
+  text('Exemples EDF : 2 personnes / 70 m², 3 200 kWh/an pour les usages courants ou 8 200 avec chauffage et eau chaude électriques. 4 personnes / 120 m² : 5 800 ou 12 000 kWh/an. Ce ne sont pas des moyennes nationales par taille de foyer. Consultez le détail dans votre espace client fournisseur.',42,340,10,muted);
+  doc.link(42,340,511,80,'https://particulier.edf.fr/fr/accueil/guide-energie/electricite/estimation-consommation-electricite.html');
+  section('Orientation et pertes PVGIS',445);
+  text('En France métropolitaine : plein sud, environ 30–35° pour la production annuelle ; près de 60° pour favoriser l’hiver (EDF solutions solaires). Comparez les simulations pour votre lieu et vos usages.',42,475,10,muted);
+  doc.link(42,475,511,60,'https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/');
+  text('Le JRC recommande 14 % de pertes système, avec une provision moyenne de vieillissement. Ajouter la baisse annuelle du simulateur à ce repère peut donc cumuler une partie des pertes. Pour éviter ce cumul, utilisez des pertes hors vieillissement documentées. Température et incidence sont calculées séparément par PVGIS.',42,565,10,muted);
+  doc.link(42,565,511,105,'https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en');
   const range=doc.bufferedPageRange();
   for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Clair solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
   doc.end();return done;

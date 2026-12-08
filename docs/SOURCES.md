@@ -20,3 +20,11 @@ Conséquence : pas de taux garanti choisi automatiquement selon la simple prése
 ## Batterie et seuil de cycles
 
 Les caractéristiques constructeur EcoFlow et leur date sont dans le catalogue. « 6 000 cycles à 70 % de capacité » ne signifie pas batterie morte au cycle 6 001. Notre arrêt au seuil renseigné est une convention de retrait économique explicitée dans l’interface et le PDF. Le vieillissement calendaire simplifié est renseigné séparément. Aucune simulation horaire ou garantie de taux à partir d’une capacité n’est prétendue.
+
+
+## Repères ajoutés le 8 décembre 2026
+
+- EDF, « Bien estimer votre consommation d’électricité », actualisé le 02/02/2026 : https://particulier.edf.fr/fr/accueil/guide-energie/electricite/estimation-consommation-electricite.html — exemples 2 personnes / 70 m² (3 200 kWh usages courants ; 8 200 tout électrique) et 4 personnes / 120 m² (5 800 ; 12 000). Aucune prétention de moyenne nationale par taille de foyer.
+- EDF solutions solaires : https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/ — France métropolitaine, sud, optimum annuel 30–35°, inclinaison vers 60° pour favoriser l’hiver. Améliorer l’autoconsommation reste dépendant des usages.
+- JRC, PVGIS §5.2.5 : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en — recommandation 14 % incluant le vieillissement moyen. Ne pas présenter ces 14 % comme uniquement les pertes d’un onduleur neuf. Le cumul avec la dégradation annuelle est signalé, sans correction numérique automatique non documentée.
+- Véhicule : 20 kWh/100 km à la prise est un exemple de saisie modifiable, pas une statistique sourcée ; aucune augmentation automatique du taux direct.

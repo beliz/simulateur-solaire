@@ -1,3 +1,4 @@
+import {withVehicle} from '../domain/consumption.js';
 import {freshState,SCHEMA_VERSION} from '../data/defaults.js';
 import {validateConfig} from '../domain/simulation.js';
 const KEY='solaire:scenario:v1';
@@ -6,6 +7,9 @@ export function loadState() {
     const saved=JSON.parse(localStorage.getItem(KEY));
     if(!saved || saved.version!==SCHEMA_VERSION) return freshState();
     const state={...freshState(),...saved,location:{...freshState().location,...saved.location}};
+    delete state.maintenance;delete state.batteryMaintenance;delete state.replacementYear;
+    state.baseConsumption=saved.baseConsumption??saved.consumption;
+    state.consumption=withVehicle(state.baseConsumption,state);
     validateConfig(state);
     if(!['annual','monthly'].includes(state.consumptionMode) || !['balanced','electric'].includes(state.profile)) return freshState();
     if(!['manual','pvgis'].includes(state.productionMode)) return freshState();

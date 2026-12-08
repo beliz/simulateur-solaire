@@ -1,3 +1,4 @@
+import {withVehicle} from './domain/consumption.js';
 import {setupCitySearch} from './ui/city-search.js';
 import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
@@ -16,13 +17,12 @@ renderEvidence();
 const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
 const tabs=setupTabs();
-const numericFields=['panelLifetimeYears','batteryLifetimeCycles','batteryCount','price','capacity','solarCost','batteryCost','maintenance','batteryMaintenance','replacementYear','replacementCost'];
+const numericFields=['panelLifetimeYears','batteryLifetimeCycles','batteryCount','price','capacity','solarCost','batteryCost','evKm','evEfficiency','evHomeShare','replacementCost'];
 const percentFields=['directRate','batteryRate','efficiency','degradation','batteryFade','priceGrowth'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts','loss'];
 const form=$('project-form');
 let locationMap=null;
 $('preset').replaceChildren(...CATALOG.map(p=>new Option(p.label,p.id)));
-$('replacementYear').replaceChildren(new Option('Aucun remplacement programmé','0'),...Array.from({length:30},(_,i)=>new Option('Au début de l’année '+(i+1),String(i+1))));
 function createMonthInputs(container,prefix) {
   const fragment=document.createDocumentFragment();
   MONTHS.forEach((month,i)=>{
@@ -42,18 +42,23 @@ function fillInputs() {
   state.batteryCount ||= 1;
   $('annual').value=state.annual;
   $('profile').value=state.profile;
+  $('evMode').value=state.evMode;
+  $('replacementMode').value=state.replacementMode;
   $('consumption-mode').value=state.consumptionMode;
   $('production-mode').value=state.productionMode;
   $('batteryEnabled').checked=state.batteryEnabled;
   for(const key of numericFields) $(key).value=state[key];
   for(const key of percentFields) $(key).value=Number((state[key]*100).toFixed(6));
   for(const key of locationFields) $(key).value=state.location[key];
-  state.consumption.forEach((value,i)=>$('cons-'+i).value=Number(value.toFixed(2)));
+  state.baseConsumption.forEach((value,i)=>$('cons-'+i).value=Number(value.toFixed(2)));
   state.production.forEach((value,i)=>$('prod-'+i).value=Number(value.toFixed(2)));
 }
 function updateVisibility() {
   const monthly=$('consumption-mode').value==='monthly',pvgis=$('production-mode').value==='pvgis';
   const enabled=$('batteryEnabled').checked;
+  const extra=$('evMode').value==='additional';
+  $('ev-fields').hidden=!extra;
+  for(const key of ['evKm','evEfficiency','evHomeShare'])$(key).disabled=!extra;
   $('annual-fields').hidden=monthly;
   $('consumption-months').hidden=!monthly;
   $('pvgis-fields').hidden=!pvgis;
@@ -65,10 +70,13 @@ function updateVisibility() {
   for(const id of ['annual','profile']) $(id).disabled=monthly;
   for(let i=0;i<12;i++) {$('cons-'+i).disabled=!monthly;$('prod-'+i).disabled=pvgis;}
   for(const key of ['tilt','azimuth','loss']) $(key).disabled=!pvgis;
-  for(const key of ['batteryLifetimeCycles','batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','batteryMaintenance','replacementYear','replacementCost']) $(key).disabled=!enabled;
+  for(const key of ['batteryLifetimeCycles','batteryCount','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
+  $('replacementCost').disabled=!enabled||$('replacementMode').value!=='cycles';
+  $('replacement-cost-fields').hidden=$('replacementCost').disabled;
 }
 function readInputs() {
   state.annual=$('annual').valueAsNumber;
+  state.evMode=$('evMode').value;state.replacementMode=$('replacementMode').value;
   state.profile=$('profile').value;
   state.consumptionMode=$('consumption-mode').value;
   state.productionMode=$('production-mode').value;
@@ -76,8 +84,9 @@ function readInputs() {
   for(const key of numericFields) if(!$(key).disabled) state[key]=$(key).type==='number'?$(key).valueAsNumber:Number($(key).value);
   for(const key of percentFields) if(!$(key).disabled) state[key]=Number($(key).value)/100;
   for(const key of locationFields) if(!$(key).disabled) state.location[key]=$(key).valueAsNumber;
-  state.consumption=state.consumptionMode==='annual'?distributeAnnual(state.annual,state.profile):
+  state.baseConsumption=state.consumptionMode==='annual'?distributeAnnual(state.annual,state.profile):
     MONTHS.map((_,i)=>$('cons-'+i).valueAsNumber);
+  state.consumption=withVehicle(state.baseConsumption,state);
   if(state.productionMode==='manual') state.production=MONTHS.map((_,i)=>$('prod-'+i).valueAsNumber);
 }
 function unavailable(message) {
@@ -95,7 +104,7 @@ function renderResults() {
   $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
   $('scenario-summary').innerHTML='<div><small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div><small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div><small>Stockage utilisable</small><strong>'+(summary.batteryCount?fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div><small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div>';
   const gross=(t.direct+t.battery)*state.price;
-  $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année, avant entretien',true)+
+  $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année',true)+
     metric('Investissement total',euro(state.solarCost+(withBattery?state.batteryCost:0)),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile')+
     metric('Bilan net à '+horizon+' ans',euro(withBattery?last.combined:last.solar),'Achat et frais inclus');
@@ -117,7 +126,7 @@ function renderResults() {
     const el=document.createElement('p');el.className='notice';el.textContent=message;return el;
   }));
   $('comparison').innerHTML='<div><h4>Panneaux seuls</h4><strong>'+euro(last.solar)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.solar,horizon)+'</p></div>'+
-    (withBattery?'<div><h4>Panneaux + batterie</h4><strong>'+euro(last.combined)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.combined,horizon)+'</p></div><div><h4>Ce que la batterie ajoute</h4><strong>'+euro(last.incremental)+'</strong><p>Gain net supplémentaire sur '+horizon+' ans</p><p>Surcoût amorti : '+payback(r.payback.incremental,horizon)+'</p></div>':
+    (withBattery?'<div><h4>Panneaux + batterie</h4><strong>'+euro(last.combined)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.combined,horizon)+'</p></div><div><h4>Ce que la batterie ajoute</h4><strong>'+euro(last.incremental)+'</strong><p>Gain net supplémentaire sur '+horizon+' ans</p><p>Coût de la batterie amorti : '+payback(r.payback.incremental,horizon)+'</p></div>':
       '<div><h4>Investissement initial</h4><strong>'+euro(state.solarCost)+'</strong><p>Installation complète hors batterie</p></div>');
   $('monthly-table').innerHTML='<caption>Bilan énergétique de la première année · kWh</caption><thead><tr><th scope="col">Mois</th>'+['Consommation','Production','Direct','Via batterie','Charge batterie','Pertes','Surplus','Réseau'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
     a.months.map((m,i)=>'<tr><th scope="row">'+MONTHS[i]+'</th>'+['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>'<td>'+fmt(m[k],1)+'</td>').join('')+'</tr>').join('')+
@@ -138,8 +147,8 @@ function refresh(calculate=false) {
     if(invalid) return unavailable('Vérifiez le champ « '+(invalid.labels?.[0]?.textContent||invalid.id)+' » : une valeur valide est nécessaire.');
     readInputs();
     locationMap?.sync(state.location);
-    if(state.consumptionMode==='annual') state.consumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
-    else {state.annual=sum(state.consumption);$('annual').value=Math.round(state.annual);}
+    if(state.consumptionMode==='annual') state.baseConsumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
+    else {state.annual=sum(state.baseConsumption);$('annual').value=Math.round(state.annual);}
     const maxRate=Math.max(0,(1-state.directRate)*state.efficiency);
     $('batteryRate').max=(maxRate*100).toFixed(6);
     if(state.batteryRate>maxRate) {state.batteryRate=maxRate;$('batteryRate').value=maxRate*100;}
@@ -150,7 +159,7 @@ function refresh(calculate=false) {
     $('azimuth-value').textContent=compass[Math.round(state.location.azimuth/45)]+' · '+fmt(state.location.azimuth)+'°';
     $('tilt-value').textContent=fmt(state.location.tilt)+'°';
     $('peak-power').textContent=fmt(state.location.panelCount*state.location.panelWatts/1000,2)+' kWc installés';
-    $('consumption-total').textContent='Total : '+energy(sum(state.consumption))+'/an';
+    $('consumption-total').textContent='Total simulé : '+energy(sum(state.consumption))+'/an';
     $('manual-hint').textContent=state.manualEdited?'Production saisie en kWh/mois. Elle ne change pas automatiquement avec le nombre de panneaux.':'Valeurs d’exemple à remplacer : elles ne sont pas calculées à partir de vos panneaux.';
     const badge=$('source-badge');
     badge.classList.toggle('verified',state.productionMode==='pvgis' && state.productionSource?.key===locationKey(state.location));
@@ -191,9 +200,9 @@ form.addEventListener('change',event=>{
   if(event.target.id==='city-query')return;
   const id=event.target.id;
   if(id==='consumption-mode' && event.target.value==='monthly') {
-    state.consumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
+    state.baseConsumption.forEach((v,i)=>$('cons-'+i).value=Number(v.toFixed(2)));
   }
-  if(id==='consumption-mode' && event.target.value==='annual') $('annual').value=Math.round(sum(state.consumption));
+  if(id==='consumption-mode' && event.target.value==='annual') $('annual').value=Math.round(sum(state.baseConsumption));
   if(id==='preset') {
     state=applyPreset(state,event.target.value);fillInputs();
   }
