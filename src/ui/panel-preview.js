@@ -1,10 +1,16 @@
 export function panelPreview(tilt,azimuth){
-  if(!Number.isFinite(tilt)||!Number.isFinite(azimuth))return '';
-  const t=tilt*Math.PI/180,a=azimuth*Math.PI/180;
-  const project=(u,v)=>{const x=u*Math.cos(a)+v*Math.cos(t)*Math.sin(a),z=-u*Math.sin(a)+v*Math.cos(t)*Math.cos(a),y=v*Math.sin(t);return [180+(x-z)*.72,130+(x+z)*.34-y*.8];};
-  const point=(u,v)=>project(u,v).join(',');
-  const corners=[[-60,0],[60,0],[60,95],[-60,95]];
-  let lines='';for(let i=1;i<6;i++)lines+='<line x1="'+project(-60+i*20,0)[0]+'" y1="'+project(-60+i*20,0)[1]+'" x2="'+project(-60+i*20,95)[0]+'" y2="'+project(-60+i*20,95)[1]+'"/>';
-  for(let i=1;i<4;i++){const p=project(-60,i*95/4),q=project(60,i*95/4);lines+='<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'"/>';}
-  return '<svg class="panel-isometric" viewBox="0 0 360 250" role="img" aria-label="Panneau incliné à '+tilt+' degrés, orientation '+azimuth+' degrés. Illustration, pas une simulation de trajectoire solaire."><ellipse cx="180" cy="158" rx="125" ry="48" fill="#edf3ee"/><path d="M75 186 180 135 285 186M180 135v70" stroke="#b3c5bc" fill="none"/><text x="177" y="221">S</text><text x="61" y="186">O</text><text x="291" y="186">E</text><text x="174" y="115">N</text><g fill="#f3bd46"><circle cx="55" cy="62" r="13"/><circle cx="180" cy="25" r="18"/><circle cx="305" cy="62" r="13"/></g><polygon points="'+corners.map(([u,v])=>point(u,v)).join(' ')+'" fill="#214f71" stroke="#9cb1bf" stroke-width="4"/><g stroke="#90bfd8" stroke-width=".8">'+lines+'</g><text x="180" y="244" text-anchor="middle">'+tilt+'° · '+azimuth+'°</text></svg>';
+ if(!Number.isFinite(tilt)||!Number.isFinite(azimuth))return '';
+ const degrees=Math.max(0,Math.min(90,tilt)),direction=((azimuth%360)+360)%360,t=degrees*Math.PI/180;
+ const endX=70+145*Math.cos(t),endY=180-145*Math.sin(t);
+ return `<div class="panel-views"><figure><figcaption>Orientation · vue du dessus</figcaption><svg viewBox="0 0 280 250" role="img" aria-label="Orientation ${direction} degrés, nord en haut et sud en bas">
+ <circle cx="140" cy="120" r="82" fill="#f3f8f6" stroke="#cfddd6"/><path d="M140 28v184M48 120h184" stroke="#d3dfd8" stroke-dasharray="4 4"/>
+ <g fill="#315048" text-anchor="middle" font-size="16" font-weight="700"><text x="140" y="22">N</text><text x="140" y="233">S</text><text x="35" y="126">O</text><text x="245" y="126">E</text></g>
+ <g transform="rotate(${direction} 140 120)"><path d="M140 43l-9 19h18z" fill="#19766b"/><path d="M140 62v29" stroke="#19766b" stroke-width="4"/><rect x="112" y="95" width="56" height="50" rx="3" fill="#235c80"/><path d="M126 95v50m14-50v50m14-50v50m-42-34h56m-56 17h56" stroke="#a9d2ec"/></g>
+ </svg><p>Face du panneau dirigée vers <strong>${direction}°</strong></p></figure>
+ <figure><figcaption>Inclinaison · vue de profil</figcaption><svg viewBox="0 0 280 250" role="img" aria-label="Inclinaison de ${degrees} degrés par rapport au sol">
+ <path d="M35 185h210" stroke="#91aaa0" stroke-width="3"/><path d="M70 180H${endX}V${endY}" fill="#f0f5f2" stroke="#baccc3" stroke-dasharray="5 4"/>
+ <path d="M70 180L${endX} ${endY}" stroke="#235c80" stroke-width="12" stroke-linecap="round"/>
+ <path d="M120 180A50 50 0 0 0 ${70+50*Math.cos(t)} ${180-50*Math.sin(t)}" fill="none" stroke="#d69b24" stroke-width="3"/>
+ <text x="155" y="210" text-anchor="middle" fill="#315048">Sol horizontal</text><text x="180" y="65" text-anchor="middle" font-size="27" font-weight="700" fill="#19766b">${degrees}°</text>
+ </svg><p><strong>0°</strong> à plat · <strong>90°</strong> vertical</p></figure></div>`;
 }

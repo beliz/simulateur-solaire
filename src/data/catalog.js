@@ -10,7 +10,7 @@ export function productLink(product){
 export function applyPreset(state,id){
   const p=CATALOG.find(p=>p.id===id);
   if(!p || p.id==='custom')return {...state,catalogId:'custom'};
-  return {...state,catalogId:p.id,capacityCatalogVersion:1,pricingMode:'kit',kitCost:Number.isFinite(p.price)?p.price:null,inverterType:p.inverterType||'battery',location:{...state.location,...(p.location?.panelCount?p.location:{})},batteryEnabled:true,
+  return {...state,catalogId:p.id,capacityCatalogVersion:1,pricingMode:'kit',kitIncludes:{panels:true,inverter:true,battery:true,accessories:false},kitCost:Number.isFinite(p.price)?p.price:null,inverterType:p.inverterType||'battery',location:{...state.location,...(p.location?.panelCount?p.location:{})},batteryEnabled:true,
     batteryCount:p.batteryCount,capacity:p.capacity,batteryLifetimeCycles:p.cycles,
     productionMode:'pvgis',productionSource:null};
 }

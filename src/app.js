@@ -1,8 +1,9 @@
+import {icon,gauge,selfUseDiagram} from './ui/diagrams.js';
 import {panelPreview} from './ui/panel-preview.js';
 import {setupKits} from './ui/kits.js';
 import {lifetimeLabel} from './domain/lifetime.js';
 import {investment} from './domain/costs.js';
-import {setupPricing,syncBudgetVisibility} from './ui/pricing.js';
+import {setupPricing,syncBudgetVisibility,includedComponents} from './ui/pricing.js';
 import {setupCitySearch} from './ui/city-search.js';
 import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
@@ -38,7 +39,7 @@ function createMonthInputs(container,prefix) {
     const div=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
     input.id=prefix+'-'+i;input.type='number';input.required=true;input.min='0';input.max='10000000';input.step='any';
     input.setAttribute('aria-label',month+' '+(prefix==='cons'?'consommation':'production')+' en kWh');
-    label.htmlFor=input.id;label.textContent=month;div.append(label,input);fragment.append(div);
+    label.htmlFor=input.id;label.textContent=month;const wrapper=document.createElement('div'),unit=document.createElement('span');wrapper.className='unit-input';unit.className='input-unit';unit.textContent='kWh';unit.setAttribute('aria-hidden','true');wrapper.append(input,unit);div.append(label,wrapper);fragment.append(div);
   });
   container.replaceChildren(fragment);
 }
@@ -47,8 +48,8 @@ createMonthInputs($('production-months'),'prod');
 const refreshPreviews=setupInputPreviews();
 function fillInputs() {
   kits.sync(state.catalogId||'custom');$('preservation').checked=state.preservation===true;
-  $('inverterType').value=state.inverterType??'panels';
-  pricing.sync(state.kitCost===null?'':state.kitCost??0,state.pricingMode??'detailed');
+  document.querySelectorAll('[name="inverterType"]').forEach(input=>input.checked=input.value===(state.inverterType??'panels'));
+  pricing.sync(state.kitCost===null?'':state.kitCost??0,state.pricingMode??'detailed',state.kitIncludes);
   $('studyYears').value=state.studyYears??10;
   state.batteryCount ||= 1;
   $('annual').value=state.annual;
@@ -82,16 +83,18 @@ function updateVisibility() {
   for(const key of ['batteryLifetimeCycles','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
   $('replacementCost').disabled=!enabled||$('replacementMode').value!=='cycles';
   $('replacement-cost-fields').hidden=$('replacementCost').disabled;
-  syncBudgetVisibility(form,state.pricingMode);
-  const kit=state.pricingMode==='kit';
-  $('solarCost').disabled=kit;
-  $('batteryCost').disabled=kit||!enabled;
-  $('inverterCost').disabled=kit||$('inverterType').value!=='standalone';
-  document.querySelectorAll('[data-kit-cost]').forEach(input=>input.disabled=!kit);
+  syncBudgetVisibility(form,state.pricingMode,state.kitIncludes);
+  const included=includedComponents(state);
+  $('solarCost').disabled=!!included.panels;
+  $('accessoriesCost').disabled=!!included.accessories;
+  $('batteryCost').disabled=!!included.battery||!enabled;
+  $('inverterCost').disabled=!!included.inverter||document.querySelector('[name="inverterType"]:checked').value!=='standalone';
+  document.querySelector('#inverterCost').closest('[data-budget-fields]').hidden=!!included.inverter||document.querySelector('[name="inverterType"]:checked').value!=='standalone';
+  $('kit-battery').disabled=!enabled||!included.battery;
 }
 function readInputs() {
   state.preservation=$('preservation').checked;state.degradation=0;
-  state.inverterType=$('inverterType').value;
+  state.inverterType=document.querySelector('[name="inverterType"]:checked').value;
   state.annual=$('annual').valueAsNumber;
   state.replacementMode=$('replacementMode').value;
   state.profile=$('profile').value;
@@ -119,7 +122,7 @@ function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
   const summary=reportSummary(state,result),horizon=r.studyYears,costs=investment(state);
   $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
-  $('scenario-summary').innerHTML='<div><small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div><small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div><small>Stockage utilisable</small><strong>'+(summary.batteryCount?fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div><small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div><div><small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div>';
+  $('scenario-summary').innerHTML='<div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong></div><div>'+icon('battery')+'<small>Stockage utilisable</small><strong>'+(summary.batteryCount?fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div>'+gauge(summary.actualRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div>';
   const gross=(t.direct+t.battery)*state.price;
   $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année',true)+
     metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
@@ -179,6 +182,7 @@ function refresh(calculate=false) {
     $('directRate-value').textContent=percent(state.directRate);
     $('batteryRate-value').textContent=percent(state.batteryRate);
     $('battery-max').textContent=percent(maxRate)+' maximum';
+    $('self-use-diagram').innerHTML=selfUseDiagram(state.directRate,state.batteryRate,state.batteryEnabled);
     const compass=['Nord','Nord-est','Est','Sud-est','Sud','Sud-ouest','Ouest','Nord-ouest','Nord'];
     $('azimuth-value').textContent=compass[Math.round(state.location.azimuth/45)]+' · '+fmt(state.location.azimuth)+'°';
     $('tilt-value').textContent=fmt(state.location.tilt)+'°';
@@ -196,7 +200,8 @@ function refresh(calculate=false) {
       if(calculate) return unavailable('La production doit être calculée pour les paramètres actuels.');
       return true;
     }
-    if(state.productionMode==='pvgis') state.production=[...state.productionSource.monthly];
+    if(state.productionMode==='pvgis')state.production=[...state.productionSource.monthly];
+    $('production-status').textContent=energy(sum(state.production))+' / an';
     $('validation').hidden=true;
     if(!calculate) return true;
     result=simulate(state);snapshot=structuredClone(state);
@@ -206,6 +211,7 @@ function refresh(calculate=false) {
     return true;
   } catch(error) {unavailable(error.message);}
 }
+$('finance-chart').addEventListener('pointerdown',event=>event.target.closest('.year-hit')?.focus());
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
   if(event.target.id==='city-query'||event.target.closest('[data-kit-picker]'))return;
@@ -236,7 +242,7 @@ async function updateProduction(){
     }
     state.production=data.monthly;state.productionSource=data;state.manualEdited=true;
     data.monthly.forEach((v,i)=>$('prod-'+i).value=Number(v.toFixed(2)));
-    $('production-status').textContent='PVGIS : '+energy(sum(data.monthly))+'/an. Moyennes climatiques, pas prévision météo.';
+    $('production-status').textContent='PVGIS : '+energy(sum(data.monthly))+'/an.';
     refresh();return true;
   } catch(error) {
     if(error.name!=='AbortError') $('production-status').textContent=error.message;

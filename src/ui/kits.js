@@ -5,7 +5,7 @@ export function setupKits(root,onSelect){
   for(const host of root.querySelectorAll('[data-kit-picker]')){
     host.replaceChildren();host.classList.add('kit-picker');
     const select=document.createElement('select'),caption=document.createElement('label'),card=document.createElement('div');
-    select.id=host.dataset.kitPicker==='panels'?'preset':'preset-'+host.dataset.kitPicker;caption.htmlFor=select.id;caption.textContent='Choisir un kit';
+    select.id=host.dataset.kitPicker==='panels'?'preset':'preset-'+host.dataset.kitPicker;caption.htmlFor=select.id;caption.textContent='Kit préconfiguré';
     select.replaceChildren(...CATALOG.map(p=>new Option(kitLabel(p),p.id)));
     select.addEventListener('change',()=>onSelect(select.value));card.className='kit-card';
     host.append(caption,select,card);cards.push({select,card});

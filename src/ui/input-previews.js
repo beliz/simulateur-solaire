@@ -1,11 +1,9 @@
 import {distributeAnnual,MONTHS,sum} from '../domain/simulation.js';
 import {fmt} from './format.js';
 import {consumptionPreview,tariffChart} from './input-charts.js';
-import {TARIFF_HISTORY,TARIFF_SOURCES,tariffScenario} from '../data/tariffs.js';
+import {TARIFF_HISTORY,tariffScenario} from '../data/tariffs.js';
 export function setupInputPreviews(root=document){
   const $=id=>root.getElementById(id);
-  $('energy-history-source').replaceChildren(...TARIFF_SOURCES.map(s=>{const a=root.createElement('a');a.href=s.url;a.textContent=s.label+' · ';a.target='_blank';a.rel='noopener noreferrer';return a;}));
-  $('energy-history-table').innerHTML='<caption>Tarif Bleu Base 6 kVA, hors abonnement</caption><thead><tr><th>Année</th><th>€/kWh TTC</th></tr></thead><tbody>'+TARIFF_HISTORY.map(p=>'<tr><th scope="row">'+p.year+'</th><td>'+fmt(p.value,4)+'</td></tr>').join('')+'</tbody>';
   return function refreshPreviews(){
     const monthly=$('consumption-mode').value==='monthly';
     const baseInputs=monthly?MONTHS.map((_,i)=>$('cons-'+i)):[$('annual')];

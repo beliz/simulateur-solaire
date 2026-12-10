@@ -28,31 +28,29 @@ test('Invalid budgets and inverter configurations are rejected',()=>{
    assert.throws(()=>simulate({...freshState(),...patch}));
  }
 });
-test('Kit and mode edits synchronize in all three directions without losing values',()=>{
- const inputs=Array.from({length:3},()=>({value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);}}));
- const modes=Array.from({length:3},()=>({value:''}));
- const handlers={};
- const groups=Array.from({length:6},(_,i)=>({dataset:{budgetFields:i%2?'kit':'detailed'},hidden:false}));
- const root={querySelectorAll:s=>s==='[data-kit-cost]'?inputs:s==='[data-pricing-mode]'?modes:groups,addEventListener:(name,fn)=>handlers[name]=fn};
- let saved;
- const pricing=setupPricing(root,values=>saved=values);
+test('Kit price stays shared while equipment inclusion remains independent',()=>{
+ const inputs=['panels','inverter','battery'].map(component=>({dataset:{component},value:'',disabled:false,get valueAsNumber(){return this.value===''?NaN:Number(this.value);}}));
+ const checks=['panels','inverter','battery','accessories'].map(kitIncluded=>({dataset:{kitIncluded},checked:false}));
+ const groups=['panels','inverter','battery','accessories'].flatMap(component=>['kit','detailed'].map(budgetFields=>({dataset:{component,budgetFields},hidden:false})));
+ const handlers={},root={querySelectorAll:s=>s==='[data-kit-cost]'?inputs:s==='[data-kit-included]'?checks:groups,addEventListener:(name,fn)=>handlers[name]=fn};
+ let saved;const pricing=setupPricing(root,values=>saved=values);
  pricing.sync(3000,'kit');
- assert.ok(groups.every(g=>g.hidden===(g.dataset.budgetFields!=='kit')));
- for(let i=0;i<3;i++){
-   inputs[i].value=String(3100+i);
-   handlers.input({target:inputs[i]});
-   assert.ok(inputs.every(input=>input.value===String(3100+i)));
-   assert.equal(saved.kitCost,3100+i);
- }
- modes[2].value='detailed';handlers.change({target:modes[2]});
- assert.ok(inputs.every(input=>input.disabled));
- assert.ok(groups.every(g=>g.hidden===(g.dataset.budgetFields!=='detailed')));
- assert.ok(modes.every(input=>input.value==='detailed'));
- modes[0].value='kit';handlers.change({target:modes[0]});
- assert.ok(inputs.every(input=>!input.disabled&&input.value==='3102'));
- inputs[1].value='';handlers.input({target:inputs[1]});
- assert.ok(Number.isNaN(saved.kitCost));
- assert.ok(inputs.every(input=>input.value===''));
+ for(let i=0;i<3;i++){inputs[i].value=String(3100+i);handlers.input({target:inputs[i]});assert.ok(inputs.every(x=>x.value===String(3100+i)));assert.equal(saved.kitCost,3100+i);}
+ checks[2].checked=false;handlers.change({target:checks[2]});
+ assert.equal(saved.kitIncludes.battery,false);assert.equal(saved.kitIncludes.panels,true);
+ assert.equal(inputs[2].disabled,true);assert.equal(inputs[0].disabled,false);
+ assert.equal(groups.find(g=>g.dataset.component==='battery'&&g.dataset.budgetFields==='detailed').hidden,false);
+ checks[0].checked=false;checks[1].checked=false;handlers.change({target:checks[0]});
+ assert.equal(saved.pricingMode,'detailed');assert.ok(inputs.every(x=>x.disabled));
+ checks[3].checked=true;handlers.change({target:checks[3]});
+ assert.equal(saved.kitIncludes.panels,true);assert.equal(saved.kitIncludes.accessories,true);
+});
+test('Mixed kit budgets add only equipment bought separately',()=>{
+ const c={...freshState(),pricingMode:'kit',kitCost:3000,solarCost:1200,inverterType:'standalone',inverterCost:400,batteryCost:1800,accessoriesCost:150,kitIncludes:{panels:true,inverter:true,battery:false,accessories:false}};
+ assert.equal(investment(c).total,4950);
+ assert.equal(investment({...c,kitIncludes:{...c.kitIncludes,accessories:true}}).total,4800);
+ assert.equal(investment({...c,batteryEnabled:false}).total,3150);
+ assert.equal(investment({...c,kitIncludes:{...c.kitIncludes,inverter:false}}).total,5350);
 });
 
 test('Le prix partagé et les coûts détaillés survivent à la sauvegarde',async()=>{
@@ -77,4 +75,12 @@ test('La durée estimée suit le premier seuil et reste indépendante de la dur�
  assert.ok(a.batteryLifetimeMonths>0);
  assert.equal(simulate({...c,batteryEnabled:false}).batteryLifetimeMonths,null);
  assert.equal(simulate({...c,batteryRate:0}).batteryLifetimeMonths,null);
+});
+
+test('Les inclusions du kit persistent avec le scénario',async()=>{
+ const {saveState,loadState}=await import('../src/services/storage.js');
+ const previous=globalThis.localStorage;let saved;
+ globalThis.localStorage={setItem:(key,value)=>saved=value,getItem:()=>saved};
+ try{const c={...freshState(),pricingMode:'kit',kitCost:3000,kitIncludes:{panels:true,inverter:true,battery:false,accessories:true},batteryCost:1800};saveState(c);const restored=loadState();assert.deepEqual(restored.kitIncludes,c.kitIncludes);assert.equal(investment(restored).total,4800);}
+ finally{globalThis.localStorage=previous;}
 });

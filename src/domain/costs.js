@@ -9,9 +9,17 @@ export function investment(c) {
     if(!Number.isFinite(value)||value<0)throw new RangeError(key+' invalide');
     return value;
   };
-  const accessories=amount('accessoriesCost');
+  if(c.kitIncludes!==undefined){
+    if(!c.kitIncludes||typeof c.kitIncludes!=='object'||Array.isArray(c.kitIncludes))throw new RangeError('Contenu du kit invalide');
+    for(const key of ['panels','inverter','battery','accessories'])if(typeof c.kitIncludes[key]!=='boolean')throw new RangeError('Contenu du kit invalide');
+  }
+  const included=mode==='kit'?(c.kitIncludes??{panels:true,inverter:true,battery:true,accessories:false}):{};
+  const accessories=included.accessories?0:amount('accessoriesCost');
   if(mode==='kit'){
-    const total=amount('kitCost')+accessories;
+    const extraPanels=included.panels?0:amount('solarCost');
+    const extraInverter=included.inverter||inverterType!=='standalone'?0:amount('inverterCost');
+    const extraBattery=included.battery||!c.batteryEnabled?0:amount('batteryCost');
+    const total=amount('kitCost')+extraPanels+extraInverter+extraBattery+accessories;
     return {mode,total,solar:total,battery:0,accessories,canCompare:false};
   }
   const solar=amount('solarCost')+(inverterType==='standalone'?amount('inverterCost'):0)+accessories;
