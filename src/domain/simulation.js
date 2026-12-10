@@ -1,7 +1,7 @@
 import {investment} from './costs.js';
 /**
  * Pure monthly energy and 10/20/30-year cash-flow model, independent of UI and providers.
- * Rates are fractions of PV production. Battery output is AFTER round-trip losses.
+ * Rates are fractions of PV production. Battery input rate is BEFORE round-trip losses; useful output is AFTER losses.
  * All energy in kWh, prices in EUR, rates in [0,1]. No chronological dispatch.
  */
 export const MONTHS = ['Jan.', 'Fév.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
@@ -64,7 +64,7 @@ function runYear(c,year,ledger) {
       ledger.used=0;ledger.startYear=year;ledger.retired=false;replacements++;
       batteryFactor=1;capacity=c.capacity;
     }
-    const battery=c.batteryEnabled?Math.min(production*c.batteryRate*batteryFactor,remaining,surplus*c.efficiency,Math.max(0,limit-ledger.used)*capacity,c.preservation?[31,28,31,30,31,30,31,31,30,31,30,31][i]*capacity*(c.socMax-c.socMin)/100:Infinity):0;
+    const battery=c.batteryEnabled?Math.min(production*c.batteryRate*batteryFactor*c.efficiency,remaining,surplus*c.efficiency,Math.max(0,limit-ledger.used)*capacity,c.preservation?[31,28,31,30,31,30,31,31,30,31,30,31][i]*capacity*(c.socMax-c.socMin)/100:Infinity):0;
     if(c.batteryEnabled){
       ledger.used+=battery/capacity;cycles+=battery/capacity;
       if(ledger.used>=limit-1e-8 && !ledger.retired){ledger.retired=true;ledger.events.push({year,month:i+1});}
@@ -115,8 +115,8 @@ export function simulate(config) {
   if(ledger.events.length){const event=ledger.events[0];notices.push('Seuil de cycles atteint '+ledger.events.length+' fois ; première fois en année '+event.year+', mois '+event.month+'. '+(c.replacementMode==='cycles'?'Remplacement au prochain mois avec un besoin de stockage, facturé à chaque fois.':'La batterie cesse alors de contribuer.')+' Convention de calcul, pas prédiction de panne.');}
   if((c.panelLifetimeYears??30)<studyYears)notices.push('La production cesse après '+c.panelLifetimeYears+' ans, selon la durée de vie choisie. Aucun remplacement de panneaux n’est financé.');
   if(firstYear.directRate+0.0001<c.directRate) notices.push('Le taux direct est plafonné par la consommation de certains mois.');
-  if(c.batteryEnabled && firstYear.batteryRate+0.0001<c.batteryRate)
-    notices.push('Le taux via batterie est plafonné par les besoins restants, le surplus après pertes et, si la préservation est activée, la plage de capacité accessible (un parcours par jour au maximum).');
+  if(c.batteryEnabled && firstYear.totals.charge/(firstYear.totals.production||1)+0.0001<c.batteryRate)
+    notices.push('La part envoyée à la batterie est plafonnée par le surplus, les besoins restants et, avec la préservation, la plage de capacité accessible (un parcours par jour au maximum).');
   if(c.batteryEnabled && firstYear.cycles>365)
     notices.push('Ce scénario exige plus d’un cycle complet équivalent par jour en moyenne. Vérifiez sa faisabilité : le calcul mensuel ne la garantit pas.');
   // Separate cycle-budget indicator: repeat the first year's monthly usage indefinitely.

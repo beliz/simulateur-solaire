@@ -4,9 +4,9 @@
 
 - Énergie : kWh ; capacité : kWh utilisables restituables ; puissance PV : kWc.
 - Tous les taux sont des fractions entre 0 et 1 dans le domaine.
-- a : taux direct demandé, b : taux utile batterie demandé, eta : rendement aller-retour.
+- a : taux direct demandé, b : part de production envoyée à la batterie, eta : rendement aller-retour.
 - Les deux sliders ont le même dénominateur : production photovoltaïque.
-- b est une énergie APRES pertes. La recharge correspondante vaut b × production / eta.
+- b désigne la part orientée vers la charge AVANT pertes de stockage. La restitution cible vaut b × production × eta.
 - Les consommations mensuelles représentent toute la consommation du logement, pas le soutirage d’une maison déjà équipée.
 - Deux profils mensuels indicatifs normalisés sont proposés, sans prétention statistique.
 
@@ -18,7 +18,7 @@ Pour P production et C consommation :
 direct = min(P × a, C)
 surplus = P - direct
 besoin = C - direct
-batterie = min(P × b × facteurVieillissementBatterie, besoin, surplus × eta, cyclesRestants × capacitéEffective)
+batterie = min(P × b × facteurVieillissementBatterie × eta, besoin, surplus × eta, cyclesRestants × capacitéEffective)
 charge = batterie / eta
 pertes = charge - batterie
 surplusNonValorisé = surplus - charge
@@ -34,7 +34,7 @@ P = direct + batterie + pertes + surplusNonValorisé
 C = direct + batterie + réseau
 ```
 
-Le slider batterie est borné à (1-a) × eta. Le moteur conserve ses propres plafonds pour accepter de manière sûre d’autres interfaces. Les taux retenus annuels sont les sommes des flux divisées par la somme des productions, pas une moyenne simple de pourcentages.
+Le slider batterie est borné à 1-a, sans dépendre du rendement. Le moteur conserve ses propres plafonds pour accepter de manière sûre d’autres interfaces. Les taux retenus annuels sont les sommes des flux divisées par la somme des productions, pas une moyenne simple de pourcentages.
 
 ## Batterie
 
@@ -96,3 +96,11 @@ Les aides de l’interface citent les sources JRC, SMA, Enphase et NREL/NLR. Les
 L’indicateur affiché en années et mois répète les cycles mensuels de la première année sans plafonner le calcul à la durée de vie des panneaux ou à l’horizon financier. La consommation de cycles de référence est calculée sans retrait prématuré de la batterie. À 24 cycles/an, un budget de 1 080 cycles donne ainsi 45 ans. Sans utilisation de batterie, la durée n’est pas estimable.
 
 Cette projection à usage constant ne modifie pas les retraits ou achats simulés dans les flux financiers : ceux-ci conservent le vieillissement annuel et l’arrêt de production des panneaux.
+
+## Répartition avant pertes du stockage (version 2)
+
+Les curseurs représentent une répartition choisie : part directe et part envoyée à la batterie. Leur somme est bornée à 100 %. Le bilan applique ensuite le rendement aller-retour à la charge retenue, une seule fois. La production de référence reste celle disponible après conversion de l’onduleur. Exemple : 1 000 kWh, 30 % directs, 40 % vers le stockage et 85 % de rendement donnent 300 kWh directs, 400 kWh chargés, 340 kWh restitués, 60 kWh perdus et 300 kWh de surplus, avant autres plafonds.
+
+Les anciennes sauvegardes sans `selfUseRateVersion: 2` sont migrées en divisant leur ancien taux utile batterie par le rendement, dans la limite de 1 − taux direct. Cela préserve le scénario énergétique précédent. Les nouvelles configurations proposent 30 % en direct et 40 % vers le stockage : un scénario de départ, pas une moyenne nationale.
+
+Le bloc vieillissement projette la capacité de la batterie initiale après un nombre d’années révolues (`capacité × (1 − baisse)^années`), sans remplacement ni arrêt pour panne. Il se distingue de la capacité utilisée pendant chaque année financière (année 1 non dégradée). Les cycles affichés sont ceux de la première année.

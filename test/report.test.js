@@ -25,7 +25,7 @@ test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
   for(const batteryEnabled of [true,false])for(const studyYears of [10,20,30]){
     const pdf=await generateReport({...freshState(),batteryEnabled,studyYears});
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-    assert.match(pdf.toString('latin1'),new RegExp('/Count '+(6+Math.ceil((studyYears+1)/11))+'\\b'));
+    assert.match(pdf.toString('latin1'),new RegExp('/Count '+(6+(batteryEnabled?1:0)+Math.ceil((studyYears+1)/11))+'\\b'));
     assert.match(pdf.toString('latin1'),/FontFile2/);
     assert.ok(pdf.length>15000);
   }

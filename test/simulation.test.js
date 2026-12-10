@@ -22,7 +22,7 @@ test('Conservation de l’énergie avec pertes et plafonds',()=>{
   }
 });
 test('1000 produits : 300 directs, 200 chargés, 180 restitués',()=>{
-  const c={...freshState(),production:Array(12).fill(1000),consumption:Array(12).fill(2000),batteryRate:0.18,efficiency:0.9};
+  const c={...freshState(),production:Array(12).fill(1000),consumption:Array(12).fill(2000),batteryRate:0.2,efficiency:0.9};
   const m=calculateYear(c).months[0];
   near(m.direct,300);near(m.charge,200);near(m.battery,180);near(m.losses,20);near(m.unused,500);near(m.grid,1520);
 });
@@ -47,7 +47,7 @@ test('Amortissement et gain incrémental sans anciens frais d’entretien',()=>{
   near(r.rows[1].solar,300);near(r.payback.solar,0.5);
   near(r.rows[2].replacement,0);
   for(const row of r.rows) near(row.incremental,row.combined-row.solar);
-  near(r.rows[1].batterySaving,360);
+  near(r.rows[1].batterySaving,360*c.efficiency);
 });
 test('Sans remplacement le vieillissement continue malgré une ancienne année enregistrée',()=>{
   const c={...freshState(),batteryFade:0.1,replacementYear:3};

@@ -1,3 +1,4 @@
+import {batteryHealthCard} from './ui/battery-health.js';
 import {setupNumericInputs} from './ui/numeric-inputs.js';
 import {renderProduction,recordProduction,escapeText} from './ui/production-results.js';
 import {trackUsage} from './services/usage.js';
@@ -135,6 +136,7 @@ function renderResults() {
   const productionSource=state.productionSource,pvgisAnnual=productionSource?.provider==='PVGIS 5.3'?energy(sum(productionSource.monthly)*(1-state.inverterLoss))+' / an':null;
   $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Maximum : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>'+(withBattery?'<div>'+icon('battery')+'<small>Durée de vie batterie · épuisement des cycles</small><strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></div>':'');
 
+  $('battery-health').hidden=!withBattery;$('battery-health').innerHTML=batteryHealthCard(state,r);
   const gross=(t.direct+t.battery)*state.price;
   $('metrics').innerHTML=metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
     metric('Économies d’électricité / an',euro(gross),'Première année',true)+
@@ -158,7 +160,7 @@ function renderResults() {
   $('energy-split').innerHTML='<svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Répartition de la production solaire">'+bars+'</svg><div class="split-labels">'+
     portions.map(([label,value])=>'<div><small>'+label+'</small><strong>'+energy(value)+'</strong></div>').join('')+'</div>';
   $('rate-summary').innerHTML='<span>Direct demandé : <strong>'+percent(state.directRate)+'</strong> · retenu : <strong>'+percent(a.directRate)+'</strong></span>'+
-    (withBattery?'<span>Batterie demandée : <strong>'+percent(state.batteryRate)+'</strong> · retenue : <strong>'+percent(a.batteryRate)+'</strong></span><span><strong>'+fmt(a.cycles,1)+' cycles équivalents/an</strong> · '+fmt(a.cycles/365,2)+'/jour en moyenne</span>':'');
+    (withBattery?'<span>Vers la batterie demandé : <strong>'+percent(state.batteryRate)+'</strong> · restitué après pertes : <strong>'+percent(a.batteryRate)+'</strong></span><span><strong>'+fmt(a.cycles,1)+' cycles équivalents/an</strong> · '+fmt(a.cycles/365,2)+'/jour en moyenne</span>':'');
   if(withBattery)$('rate-summary').insertAdjacentHTML('beforeend','<span>Durée estimée avant épuisement des cycles : <strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></span>');
   $('notices').replaceChildren(...r.notices.map(message=>{
     const el=document.createElement('p');el.className='notice';el.textContent=message;return el;
@@ -190,7 +192,7 @@ function refresh(calculate=false) {
     locationMap?.sync(state.location);
     if(state.consumptionMode==='annual') state.baseConsumption.forEach((v,i)=>$('cons-'+i).valueAsNumber=Number(v.toFixed(2)));
     else {state.annual=sum(state.baseConsumption);$('annual').value=Math.round(state.annual);}
-    const maxRate=Math.max(0,(1-state.directRate)*state.efficiency);
+    const maxRate=Math.max(0,1-state.directRate);
     $('batteryRate').max=(maxRate*100).toFixed(6);
     if(state.batteryRate>maxRate) {state.batteryRate=maxRate;$('batteryRate').value=maxRate*100;}
     $('directRate-value').textContent=percent(state.directRate);
@@ -280,7 +282,7 @@ $('export').addEventListener('click',()=>{
   const q=value=>'"'+String(value).replaceAll('"','""')+'"';
   const rows=[['Pingouin Solaire — estimation mensuelle, sans simulation horaire'],
     ['Source',state.productionMode==='pvgis'?'PVGIS 5.3':state.manualEdited?'Saisie manuelle':'EXEMPLE'],
-    ['Taux direct demandé',state.directRate],['Taux batterie demandé',state.batteryEnabled?state.batteryRate:0],
+    ['Taux direct demandé',state.directRate],['Part envoyée à la batterie demandée',state.batteryEnabled?state.batteryRate:0],
     ['Mode de prix',state.pricingMode],['Investissement total EUR',investment(state).total],['Capacité accessible kWh',result.firstYear.effectiveCapacity],['Préservation batterie',state.preservation?state.socMin+'–'+state.socMax+' %':'désactivée'],['Rendement batterie',state.efficiency],['Prix kWh EUR',state.price],
     ['Mois','Consommation kWh','Production kWh','Direct kWh','Batterie utile kWh','Charge kWh','Pertes kWh','Surplus kWh','Réseau kWh'],
     ...result.firstYear.months.map((m,i)=>[MONTHS[i],...['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>m[k].toFixed(2).replace('.',','))]),

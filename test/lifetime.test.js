@@ -58,7 +58,7 @@ test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
 });
 
 test('Durée théorique au-delà de 30 ans, indépendante de la fin des panneaux',()=>{
- const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),capacity:10,batteryRate:0.2,panelFade:0,batteryFade:0,batteryLifetimeCycles:1080,panelLifetimeYears:10};
+ const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),capacity:10,batteryRate:0.2,efficiency:1,panelFade:0,batteryFade:0,batteryLifetimeCycles:1080,panelLifetimeYears:10};
  const r=simulate(c);
  assert.equal(r.batteryLifetimeMonths,540); // 24 cycles/an, soit 45 ans.
  assert.equal(simulate({...c,panelLifetimeYears:60,studyYears:30}).batteryLifetimeMonths,540);

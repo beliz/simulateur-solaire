@@ -4,7 +4,6 @@
 
 Le dénominateur est la production solaire. L’autonomie (ou autoproduction) porte sur les besoins du logement : les deux ne sont pas interchangeables. Nos curseurs représentent l’énergie utile, après pertes de batterie.
 
-- [Hespul / Photovoltaique.info](https://evaluer-mon-devis.photovoltaique.info/) publie des simulations AutoCalSol (INES), pas une moyenne nationale mesurée. Pour 5 000 kWh/an : 40–50 % à 3 kWc, 25–30 % à 6 kWc. La borne haute correspond davantage aux usages de jour et d’été ; la basse aux usages de nuit et d’hiver. Ce n’est pas une mesure avant/après pilotage d’un même foyer.
 - [ADEME, avis janvier 2025](https://www.ademe.fr/wp-content/uploads/2025/01/avis-ademe-autoconsommation-photovoltaique_-janvier-2025.pdf) : privilégier la synchronisation des usages, notamment eau chaude et véhicule électrique. Ce document ne donne pas un gain universel en points après optimisation. Nous n’en inventons pas.
 - [EDF solutions solaires](https://www.edf-solutions-solaires.com/guide-solaire/panneau-solaire-autoconsommation/), page mise à jour le 12 novembre 2026 : ordre de grandeur annoncé de 30–40 % sans pilotage ni stockage, 70–80 % avec batterie adaptée. Source commerciale, sans protocole de mesure national présenté. Ces valeurs restent des repères conditionnels ; leur périmètre de pertes n’est pas détaillé.
 
@@ -28,3 +27,12 @@ Les caractéristiques constructeur EcoFlow et leur date sont dans le catalogue. 
 - EDF solutions solaires : https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/ — France métropolitaine, sud, optimum annuel 30–35°, inclinaison vers 60° pour favoriser l’hiver. Améliorer l’autoconsommation reste dépendant des usages.
 - JRC, PVGIS §5.2.5 : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en — recommandation 14 % incluant le vieillissement moyen. Ne pas présenter ces 14 % comme uniquement les pertes d’un onduleur neuf. Le cumul avec la dégradation annuelle est signalé, sans correction numérique automatique non documentée.
 - Véhicule : 20 kWh/100 km à la prise est un exemple de saisie modifiable, pas une statistique sourcée ; aucune augmentation automatique du taux direct.
+
+## Repères actualisés (10 décembre 2026)
+
+- JRC, Huld et al. (2014), 144 foyers : https://publications.jrc.ec.europa.eu/repository/handle/JRC89291 — résultats conditionnels selon production/besoins et stockage, pas moyenne française.
+- HTW Berlin, méthodologie du calculateur : https://solar.htw-berlin.de/faq-unabhaengigkeitsrechner/ — dimensionnement, distinction énergie chargée / restituée.
+- HTW Berlin, Stromspeicher-Inspektion 2026, p. 49 : https://solar.htw-berlin.de/wp-content/uploads/HTW-aquu-Stromspeicher-Inspektion-2026.pdf#page=49 — 150–300 cycles équivalents/an selon l’usage ; 2–3 points de capacité/an sur systèmes installés en 2015. Le modèle garde 2 % composés/an comme hypothèse simplifiée, sans assimiler points et pourcentage composé.
+- Theristis et al. (2023), Sandia/NREL : https://doi.org/10.1002/pip.3615 — potentiel au-delà de 30 ans pour 13 des 23 systèmes étudiés, sous hypothèse de stabilisation de la dégradation.
+- Jordan et Kurtz : https://doi.org/10.1002/pip.1182 — médiane de dégradation de 0,5 %/an.
+- EcoFlow PowerOcean Plus triphasé : https://enterprise-service-eu-cdn.ecoflow.com/enterprise/documentation/1730715162624/EcoFlow%20PowerOcean%20Plus%20Three-Phase_Datasheet_EN_20241104.pdf — rendement européen 97 %, non transposable automatiquement à STREAM.

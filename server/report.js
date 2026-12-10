@@ -1,3 +1,4 @@
+import {batteryHealth} from '../src/domain/battery-health.js';
 import {lifetimeLabel} from '../src/domain/lifetime.js';
 import {investment} from '../src/domain/costs.js';
 import {fileURLToPath} from 'node:url';
@@ -60,12 +61,12 @@ export async function generateReport(config){
   row('Consommation annuelle',kwh(s.annualConsumption)+'/an',210);
   row('Puissance photovoltaïque',f(s.peakWatts)+' Wc',232);
   row('Stockage utilisable',s.batteryCount?kwh(s.capacity):'Sans batterie',254);
-  row('Autoconsommation utile retenue',pct(s.actualRate)+' (demandée : '+pct(s.requestedRate)+')',276);
+  row('Autoconsommation utile retenue',pct(s.actualRate)+' (répartition avant stockage : '+pct(s.requestedRate)+')',276);
   section('Résultats de la première année',329);
   row('Économies d’électricité',euro(r.firstYear.useful*c.price),356,green);
   row('Besoins couverts par le solaire',pct(r.firstYear.autonomy),379);
   row('Électricité achetée au réseau',kwh(t.grid),402);
-  row('Investissement initial total',euro(costs.total),425,gold);
+  row('Investissement initial total',euro(costs.total),425,ink);
   section('Consommation et production mensuelles',449);
   chart(true,481,175);
   text('Or : direct   /   Violet : batterie   /   Gris : réseau   /   Courbe verte : production',42,690,9,muted);
@@ -82,16 +83,16 @@ export async function generateReport(config){
     ['Orientation / inclinaison',f(c.location.azimuth)+'° depuis le nord / '+f(c.location.tilt)+'°'],
     ['Pertes de conversion onduleur',pct(c.inverterLoss??0)+(c.productionMode==='manual'?' (déjà dans la saisie)':'')],
     ['Taux direct demandé / retenu',pct(c.directRate)+' / '+pct(r.firstYear.directRate)],
-    ['Taux batterie demandé / retenu',pct(c.batteryEnabled?c.batteryRate:0)+' / '+pct(r.firstYear.batteryRate)],
+    ['Vers batterie demandé / restitué net',pct(c.batteryEnabled?c.batteryRate:0)+' / '+pct(r.firstYear.batteryRate)],
     ['Capacité accessible / totale',s.batteryCount?kwh(s.capacity)+' / '+kwh(c.capacity):'Sans batterie'],
     ['Rendement aller-retour',c.batteryEnabled?pct(c.efficiency):'Sans objet'],
     ['Sollicitation annuelle',c.batteryEnabled?f(r.firstYear.cycles,1)+' cycles équivalents':'Sans objet'],
     ['Vieillissement solaire / batterie', pct(c.panelFade??0)+'/an / '+(c.batteryEnabled?pct(c.batteryFade)+'/an':'sans objet')],
     ['Préservation batterie',c.batteryEnabled&&c.preservation?c.socMin+'–'+c.socMax+' % ; au plus 1 parcours/jour':'Désactivée'],
   ];specs.forEach((v,i)=>row(...v,159+i*25));
-  doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
+  doc.roundedRect(42,500,511,250,10).fill('#f5f7f8');section('Budget et tarifs',515,ink);
   const money=[['Prix du kWh acheté',f(c.price,3)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],[costs.canCompare?'Panneaux, onduleur et accessoires':'Kit et accessoires hors kit',euro(costs.canCompare?costs.solar:costs.total)],['Coût de la batterie',costs.canCompare?euro(costs.battery):'Inclus dans le kit'],['Remplacement batterie',c.batteryEnabled&&c.replacementMode==='cycles'?'Au seuil de cycles : '+euro(c.replacementCost)+' par remplacement':'Aucun remplacement programmé']];
-  money.forEach((v,i)=>row(...v,546+i*30,gold));
+  money.forEach((v,i)=>row(...v,546+i*30,ink));
 
   doc.addPage();title('Bilan énergétique détaillé');
   text('Première année · toutes les quantités en kWh',42,128,10,muted);
@@ -119,7 +120,7 @@ export async function generateReport(config){
   section('Provenance de la production',493);
   text(source+(c.productionMode==='pvgis'?'\nPVGIS 5.3, calcul récupéré le '+String(c.productionSource.retrievedAt).slice(0,10):'\nLes valeurs mensuelles saisies sont reproduites dans le bilan énergétique.'),42,523,10,muted);
   const preset=CATALOG.find(p=>p.id===c.catalogId);
-  if(preset?.source){section('Préconfiguration EcoFlow',589);text(preset.label+'\nCaractéristiques vérifiées le '+preset.verifiedAt+'. Capacité nominale : '+kwh(preset.nominalUnitKWh*preset.batteryCount)+'. Hypothèse de capacité utilisable : 90 % du nominal. Rendement et prix non certifiés par EcoFlow.\n'+preset.source,42,618,10,muted);}
+  if(preset?.source){section('Préconfiguration '+(preset.brand||''),589);text(preset.label+'\nCaractéristiques vérifiées le '+preset.verifiedAt+'. Capacité nominale : '+kwh(preset.nominalUnitKWh*preset.batteryCount)+'. La plage de préservation réduit séparément la capacité accessible. Rendement et prix restent modifiables.\n'+preset.source,42,618,10,muted);}
   text('Version du modèle : 0.4 · https://github.com/beliz/simulateur-solaire',42,747,8,muted);
   doc.addPage();title('Durées de vie et repères');
   section('Conventions de durée de vie',133);
@@ -128,9 +129,9 @@ export async function generateReport(config){
   if(r.notices.length)text(r.notices.join('\n'),42,340,9,gold);
   section('Sources pour choisir vos hypothèses',440);
   const citations=[
-    ['Hespul / INES : simulations selon puissance et usages','https://evaluer-mon-devis.photovoltaique.info/'],
+    ['JRC : autoconsommation selon production et consommation','https://publications.jrc.ec.europa.eu/repository/handle/JRC89291'],
     ['ADEME : déplacer les usages vers les heures solaires','https://www.ademe.fr/wp-content/uploads/2025/01/avis-ademe-autoconsommation-photovoltaique_-janvier-2025.pdf'],
-    ['EDF : 30–40 % sans pilotage, 70–80 % avec batterie (repères commerciaux)','https://www.edf-solutions-solaires.com/guide-solaire/panneau-solaire-autoconsommation/'],
+    ['HTW Berlin : dimensionnement et utilisation des batteries','https://solar.htw-berlin.de/faq-unabhaengigkeitsrechner/'],
     ['Jordan & Kurtz (2013) : médiane historique de dégradation 0,5 %/an','https://doi.org/10.1002/pip.1182']
   ];
   citations.forEach(([label,url],i)=>{
@@ -140,7 +141,7 @@ export async function generateReport(config){
   });
   const chosenLink=productLink(preset);
   if(chosenLink){text('Voir le kit sélectionné'+(chosenLink.affiliated?' (lien affilié)':''),42,651,10,green);doc.link(42,651,511,25,chosenLink.url);}
-  text('Les taux documentés sont des repères, pas une promesse pour ce logement. Les curseurs portent sur la production : 30 % direct + 40 % batterie = 70 % utiles au total. Les courbes horaires et l’état de charge ne sont pas simulés.',42,693,9,muted);
+  text('Les taux documentés sont des repères, pas une promesse pour ce logement. Les curseurs portent sur la production : 30 % en direct + 40 % vers la batterie = 70 % orientés vers le foyer avant pertes du stockage. Le bilan ne valorise que les kWh utiles après pertes. Les courbes horaires et l’état de charge ne sont pas simulés.',42,693,9,muted);
   doc.addPage();title('Repères de consommation et production');
   section('Consommation du foyer',310);
   text('Exemples EDF : 2 personnes / 70 m², 3 200 kWh/an pour les usages courants ou 8 200 avec chauffage et eau chaude électriques. 4 personnes / 120 m² : 5 800 ou 12 000 kWh/an. Ce ne sont pas des moyennes nationales par taille de foyer. Consultez le détail dans votre espace client fournisseur.',42,340,10,muted);
@@ -150,6 +151,17 @@ export async function generateReport(config){
   doc.link(42,475,511,60,'https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/');
   text('PVGIS est appelé sans forfait de pertes (loss=0). Les pertes d’onduleur et la baisse annuelle des panneaux sont appliquées séparément par le simulateur. Température et incidence restent calculées par PVGIS. Câbles, salissures et ombrages locaux ne sont pas chiffrés séparément.',42,565,10,muted);
   doc.link(42,565,511,105,'https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en');
+  if(c.batteryEnabled){
+    doc.addPage();title('Capacité et utilisation de la batterie');
+    section('Première année',133);
+    text(f(r.firstYear.cycles,1)+' cycles équivalents/an, soit '+f(r.firstYear.cycles/365,2)+' par jour.\nStockage : '+kwh(r.firstYear.totals.charge)+' envoyés, '+kwh(r.firstYear.totals.battery)+' restitués, '+kwh(r.firstYear.totals.losses)+' de pertes.',42,165,11,ink);
+    section('Batterie initiale, sans remplacement',250);
+    text('Baisse de capacité : '+pct(c.batteryFade)+' par an. Projection de capacité, sans garantie de fonctionnement sur toute la durée.',42,280,10,muted);
+    [0,5,10,15,20,30].forEach((year,i)=>{
+      const h=batteryHealth(c,year);
+      text((year?year+' ans':'Au départ')+' : '+pct(h.remaining)+' — '+kwh(h.capacity)+(c.preservation?' ; accessible : '+kwh(h.usable):''),42,330+i*35,11,ink);
+    });
+  }
   const range=doc.bufferedPageRange();
   for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Pingouin Solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
   doc.end();return done;

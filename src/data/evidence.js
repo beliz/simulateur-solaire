@@ -1,13 +1,12 @@
-/** Repères documentés, revus le 28 novembre 2026. Pas de taux national garanti. */
+/** Repères scientifiques et institutionnels, revus le 10 décembre 2026. */
 export const SOURCES={
-  hespul:{label:'Hespul · simulations AutoCalSol (INES)',url:'https://evaluer-mon-devis.photovoltaique.info/'},
-  ademe:{label:'ADEME · avis de janvier 2025',url:'https://www.ademe.fr/wp-content/uploads/2025/01/avis-ademe-autoconsommation-photovoltaique_-janvier-2025.pdf'},
-  edf:{label:'EDF solutions solaires · repères commerciaux',url:'https://www.edf-solutions-solaires.com/guide-solaire/panneau-solaire-autoconsommation/'},
-  nrel:{label:'Jordan & Kurtz, 2013 · revue scientifique NREL',url:'https://research-hub.nlr.gov/en/publications/photovoltaic-degradation-rates-an-analytical-review-2/'},
-  lifetime:{label:'Ministère de la Transition écologique · solaire',url:'https://www.ecologie.gouv.fr/politiques-publiques/solaire'}
+ jrc:{label:'JRC — étude de 144 foyers (2014)',url:'https://publications.jrc.ec.europa.eu/repository/handle/JRC89291'},
+ htw:{label:'HTW Berlin — hypothèses et dimensionnement',url:'https://solar.htw-berlin.de/faq-unabhaengigkeitsrechner/'},
+ ageing:{label:'HTW Berlin — stockage résidentiel, 2026 (p. 49)',url:'https://solar.htw-berlin.de/wp-content/uploads/HTW-aquu-Stromspeicher-Inspektion-2026.pdf#page=49'},
+ ademe:{label:'ADEME — avis de janvier 2025',url:'https://www.ademe.fr/wp-content/uploads/2025/01/avis-ademe-autoconsommation-photovoltaique_-janvier-2025.pdf'}
 };
-export const HESPUL_EXAMPLES=[
-  {consumption:4000,at3:'35–40 %',at6:'20–25 %'},
-  {consumption:5000,at3:'40–50 %',at6:'25–30 %'},
-  {consumption:7500,at3:'50–60 %',at6:'30–35 %'}
+export const SELF_USE_SCENARIOS=[
+ {direct:30,battery:20,label:'Batterie peu sollicitée'},
+ {direct:30,battery:40,label:'Point de départ avec batterie'},
+ {direct:30,battery:50,label:'Surplus et besoins du soir importants'}
 ];

@@ -1,12 +1,15 @@
-import {SOURCES,HESPUL_EXAMPLES} from '../data/evidence.js';
+import {SOURCES,SELF_USE_SCENARIOS} from '../data/evidence.js';
 const link=key=>'<a href="'+SOURCES[key].url+'" target="_blank" rel="noopener noreferrer">'+SOURCES[key].label+'</a>';
 export function renderEvidence(){
-  document.getElementById('self-consumption-evidence').innerHTML=
-    '<p><strong>Sans optimisation ni batterie :</strong> EDF solutions solaires donne un ordre de grandeur de 30 à 40 %. C’est un repère commercial, pas une moyenne nationale mesurée. '+link('edf')+'.</p>'+
-    '<p><strong>Avec optimisation, sans batterie :</strong> décaler le chauffe-eau, les appareils en journée peut augmenter le taux. L’ADEME recommande ces usages flexibles, sans donner de gain universel en points. '+link('ademe')+'.</p>'+
-    '<p>Le dimensionnement compte beaucoup. Exemples simulés publiés par Hespul avec AutoCalSol : les usages de jour et d’été se situent plutôt en haut des fourchettes, ceux de nuit et d’hiver plutôt en bas.</p>'+
-    '<div class="table-wrap"><table><caption>Exemples de taux d’autoconsommation</caption><thead><tr><th>Consommation / an</th><th>3 kWc</th><th>6 kWc</th></tr></thead><tbody>'+
-    HESPUL_EXAMPLES.map(v=>'<tr><td>'+v.consumption+' kWh</td><td>'+v.at3+'</td><td>'+v.at6+'</td></tr>').join('')+'</tbody></table></div><p>'+link('hespul')+'. Ces simulations ne mesurent pas un gain avant/après optimisation chez un même foyer.</p>'+
-    '<p><strong>Avec batterie :</strong> EDF évoque 70 à 80 % au total pour un système adapté. Repère commercial conditionnel, ni garantie ni prévision déduite de votre capacité. Le périmètre des pertes peut différer de notre taux utile. Avec 30 % en direct, tester 70 % au total signifie régler la batterie à <strong>40 % supplémentaires</strong>. '+link('edf')+'.</p>'+
-    '<p><strong>Autoconsommation ≠ autonomie.</strong> Utiliser 70 % de sa production ne signifie pas couvrir 70 % des besoins du logement. Les deux résultats sont affichés séparément.</p>';
+ document.getElementById('self-consumption-evidence').innerHTML=
+ '<p><strong>La taille de l’installation change beaucoup le taux.</strong> Une étude du JRC sur 144 foyers allemands estime une autoconsommation directe de 60 à 90 % lorsque la production représente un tiers des besoins annuels, contre 20 à 40 % lorsqu’elle les égale. Ce sont des simulations, pas une moyenne française.</p>'+
+ '<p>Dans un autre cas de cette étude, avec une production égale à la moitié des besoins, le taux total passe de 40–60 % sans batterie à 70–85 % avec un stockage de 3 kWh par kWc. Ce stockage est important : ces chiffres ne se transposent pas automatiquement à un petit kit.</p><p>'+link('jrc')+'</p>'+
+ '<p><strong>Déplacer vos usages en journée</strong> peut augmenter la part directe : chauffe-eau, lave-linge ou lave-vaisselle, selon vos possibilités. '+link('ademe')+'</p>'+
+ '<p>Autoconsommation et autonomie sont différentes : utiliser 70 % de votre production ne signifie pas couvrir 70 % des besoins de la maison.</p>';
+ document.getElementById('battery-consumption-evidence').innerHTML=
+ '<p>Réglez la part de production <strong>envoyée au stockage</strong> pour être utilisée plus tard. Ce pourcentage porte sur toute la production solaire, pas seulement sur le surplus.</p>'+
+ '<p><strong>Point de départ proposé : 30 % en direct + 40 % envoyés à la batterie.</strong> Ce scénario de réglage n’est pas une moyenne mesurée. Adaptez-le à la place disponible dans la batterie, au surplus solaire et à vos besoins du soir.</p>'+
+ '<div class="table-wrap"><table><caption>Exemples de réglages à comparer</caption><thead><tr><th>Situation</th><th>Direct</th><th>Vers la batterie</th><th>Total orienté vers le foyer</th></tr></thead><tbody>'+
+ SELF_USE_SCENARIOS.map(s=>'<tr><td>'+s.label+'</td><td>'+s.direct+' %</td><td>'+s.battery+' %</td><td>'+(s.direct+s.battery)+' %</td></tr>').join('')+'</tbody></table></div>'+
+ '<p>Si la batterie est trop grande par rapport aux panneaux ou aux besoins nocturnes, elle sera rarement entièrement utilisée. HTW Berlin recommande, comme repères de dimensionnement, de rester sous 1,5 kWh de stockage utilisable par kWc et sous 1,5 kWh par 1 000 kWh consommés par an. Ce ne sont pas des limites universelles. '+link('htw')+'</p>';
 }

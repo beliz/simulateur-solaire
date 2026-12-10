@@ -8,6 +8,8 @@ export function loadState() {
     if(!saved || saved.version!==SCHEMA_VERSION) return freshState();
     const state={...freshState(),...saved,location:{...freshState().location,...saved.location}};
     if(saved.lossModelVersion!==2){state.productionSource=null;state.productionHistory=[];}
+    if(saved.selfUseRateVersion!==2)state.batteryRate=Math.min(1-state.directRate,state.batteryRate/state.efficiency);
+    state.selfUseRateVersion=2;
     state.lossModelVersion=2;state.location.loss=0;
     state.degradation=0;delete state.maintenance;delete state.batteryMaintenance;delete state.replacementYear;
     state.baseConsumption=saved.baseConsumption??saved.consumption;

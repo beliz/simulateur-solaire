@@ -169,3 +169,11 @@ PVGIS est systématiquement appelé avec `loss=0`. Ses corrections de températu
 Le simulateur applique 3,5 % de pertes d’onduleur à la production PVGIS, puis 0,5 % de baisse annuelle des panneaux à partir de la deuxième année. Les deux valeurs sont modifiables. La saisie mensuelle manuelle représente une production déjà nette de l’onduleur ; elle ne subit donc que le vieillissement.
 Le rendement batterie par défaut est 85 % (repère NREL/NLR ATB 2025, système résidentiel), sa baisse de capacité annuelle 2 % (hypothèse simplifiée, pas donnée fabricant). Les scénarios enregistrés conservent leurs réglages batterie.
 Les pertes de câbles, salissures et ombrages locaux ne sont pas quantifiées séparément. La batterie est modélisée comme un stockage supplémentaire côté alternatif, approximation à adapter aux systèmes intégrés côté continu.
+
+## Répartition du solaire et relecture (10 décembre 2026)
+
+Les taux choisis séparent désormais consommation directe et énergie envoyée à la batterie, sans déduire les pertes sur le curseur. Les résultats et exports présentent les kWh restitués après rendement. Le scénario de départ est 30 % directs + 40 % vers le stockage ; les anciens réglages sont migrés pour conserver leur bilan.
+
+Les aides s’appuient sur le JRC et HTW Berlin, avec exemples conditionnels, dimensionnement et cycles équivalents. Le bilan comporte la capacité de la batterie initiale après 5, 10, 15, 20 et 30 ans, distincte de l’arrêt au seuil de cycles et des remplacements.
+
+Les listes de kits utilisent des groupes par `brand` dans `src/data/products.js`. Une nouvelle marque crée automatiquement son groupe dans les trois onglets. Configuration libre reste en tête.
