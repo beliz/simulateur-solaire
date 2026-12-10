@@ -13,9 +13,9 @@ test('20–80 : 60 % accessibles, cycles partiels et conservation des flux',()=>
  assert.throws(()=>calculateYear({...c,socMin:80,socMax:20}));
  near(calculateYear({...c,batteryEnabled:false}).totals.battery,0);
 });
-test('Le vieillissement solaire enregistré auparavant ne se cumule plus aux pertes PVGIS',()=>{
+test('Seul le nouveau vieillissement des panneaux s’applique, sans l’ancien taux enregistré',()=>{
  const c={...freshState(),degradation:.1,batteryFade:0};
- near(calculateYear(c,20).totals.production,calculateYear(c,1).totals.production);
+ near(calculateYear(c,20).totals.production,calculateYear(c,1).totals.production*Math.pow(1-c.panelFade,19));
 });
 test('Historique 2000–2026 et scénario 2027 cohérent avec les finances',()=>{
  assert.equal(TARIFF_HISTORY.length,27);assert.equal(TARIFF_HISTORY[0].year,2000);assert.equal(TARIFF_HISTORY.at(-1).year,2026);

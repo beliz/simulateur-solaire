@@ -37,6 +37,8 @@ export function validateConfig(c) {
     number(c[key],key);
   if(c.preservation!==undefined&&typeof c.preservation!=='boolean')throw new TypeError('Préservation invalide');
   if(c.preservation){number(c.socMin,'Charge minimale',0,99);number(c.socMax,'Charge maximale',1,100);if(c.socMin>=c.socMax)throw new RangeError('La charge minimale doit être inférieure à la charge maximale.');}
+  number(c.panelFade??0,'Vieillissement panneaux',0,0.2);
+  number(c.inverterLoss??0,'Pertes onduleur',0,0.5);
   number(c.batteryFade,'Dégradation batterie',0,0.2);
   number(c.priceGrowth,'Évolution du tarif',-0.2,0.2);
   if(!['none','cycles'].includes(c.replacementMode??'none'))throw new RangeError('Remplacement invalide');
@@ -51,7 +53,7 @@ export function validateConfig(c) {
 function newLedger(){return {used:0,startYear:1,retired:false,events:[]};}
 function runYear(c,year,ledger) {
   const panelActive=year<=(c.panelLifetimeYears??30);
-  const pvFactor=panelActive?1:0;
+  const pvFactor=panelActive?(1-(c.panelFade??0))**(year-1)*(c.productionMode==='pvgis'?1-(c.inverterLoss??0):1):0;
   let cycles=0,replacements=0;
   const limit=c.batteryLifetimeCycles??6000;
   let batteryFactor=(1-c.batteryFade)**(year-ledger.startYear),capacity=c.capacity*batteryFactor;

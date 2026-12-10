@@ -7,6 +7,8 @@ export function loadState() {
     const saved=JSON.parse(localStorage.getItem(KEY));
     if(!saved || saved.version!==SCHEMA_VERSION) return freshState();
     const state={...freshState(),...saved,location:{...freshState().location,...saved.location}};
+    if(saved.lossModelVersion!==2){state.productionSource=null;state.productionHistory=[];}
+    state.lossModelVersion=2;state.location.loss=0;
     state.degradation=0;delete state.maintenance;delete state.batteryMaintenance;delete state.replacementYear;
     state.baseConsumption=saved.baseConsumption??saved.consumption;
     state.consumption=[...state.baseConsumption];
@@ -16,6 +18,8 @@ export function loadState() {
       if(product&&Math.abs(saved.capacity-product.capacity*.9)<1e-8)state.capacity=product.capacity;
     }
     state.capacityCatalogVersion=1;
+    state.productionHistory=saved.lossModelVersion===2&&Array.isArray(saved.productionHistory)?saved.productionHistory.slice(0,12):[];
+    if(!state.city||typeof state.city.code!=='string'||typeof state.city.name!=='string')state.city=null;
     validateConfig(state);
     if(!['annual','monthly'].includes(state.consumptionMode) || !['balanced','electric'].includes(state.profile)) return freshState();
     if(!['manual','pvgis'].includes(state.productionMode)) return freshState();

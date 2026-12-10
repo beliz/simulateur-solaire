@@ -67,7 +67,7 @@ Endpoint officiel : https://re.jrc.ec.europa.eu/api/v5_3/PVcalc
 
 Documentation : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en
 
-Données et calculs : Commission européenne, Joint Research Centre. Le modèle exploite E_m (kWh mensuels). Les pertes globales sont appliquées par PVGIS uniquement ; aucune double soustraction. Le relief est demandé, pas les arbres et bâtiments proches. L’orientation de l’interface (nord 0°, sud 180°) est convertie vers la convention PVGIS (sud 0°). Cache mémoire 24 h, 250 configurations maximum, 8 appels simultanés au plus, délai 25 s. Les disponibilités et conditions du service externe restent indépendantes du projet.
+Données et calculs : Commission européenne, Joint Research Centre. Le modèle exploite E_m (kWh mensuels). PVGIS reçoit `loss=0` ; les pertes d’onduleur, le vieillissement des panneaux et les pertes batterie sont appliqués séparément par le simulateur. Le relief est demandé, pas les arbres et bâtiments proches. L’orientation de l’interface (nord 0°, sud 180°) est convertie vers la convention PVGIS (sud 0°). Cache persistant 30 jours, 2 500 configurations maximum, 8 appels simultanés au plus, délai 25 s. Les disponibilités et conditions du service externe restent indépendantes du projet.
 
 ## Vérification
 
@@ -107,7 +107,7 @@ Sources et limites de leurs chiffres : [docs/SOURCES.md](docs/SOURCES.md). Les r
 
 ## Localisation OpenStreetMap
 
-La carte et les champs GPS se trouvent dans « Ma situation », en mode manuel comme en mode PVGIS. Clic ou déplacement du repère : les coordonnées sont mises à jour ensemble, sauvegardées localement, et les anciens résultats invalidés. Une saisie GPS déplace également le repère. Orientation, inclinaison et pertes restent dans « Mes panneaux ». Le mode manuel ne recalcule pas la production à partir de la localisation.
+La carte et les champs GPS se trouvent dans « Ma situation », en mode manuel comme en mode PVGIS. Clic ou déplacement du repère : les coordonnées sont mises à jour ensemble, sauvegardées localement, et les anciens résultats invalidés. Une saisie GPS déplace également le repère. Orientation, inclinaison et vieillissement restent dans « Mes panneaux » ; les pertes de conversion se règlent dans « Mon onduleur ». Le mode manuel ne recalcule pas la production à partir de la localisation.
 
 Leaflet 1.9.4 (version stable, licence BSD-2-Clause) est distribué localement dans `src/vendor/leaflet` : pas de CDN JavaScript, pas de clé API. La carte ne bloque pas la saisie si son chargement échoue. Adaptateur indépendant : `src/ui/location-map.js`.
 
@@ -133,7 +133,7 @@ Les prévisions publiques RTE (2035 et 2050–2060) et CRE (réseaux jusqu’en 
 
 ## Surcharge PVGIS
 
-Les appels sortants (y compris les nouvelles tentatives) sont espacés d’au moins 125 ms par processus serveur : au plus 8 départs/seconde. Un calcul fait au maximum 3 tentatives au total, avec délais progressifs et aléatoires sur erreurs réseau, HTTP 429, 529, 502, 503 ou 504. Un `Retry-After` valide impose un délai commun aux appels ; s’il dépasse le budget de 25 secondes, la requête échoue avec un message et ne retente pas prématurément. Les erreurs 4xx non transitoires ne sont pas répétées. Cache de 24 h, déduplication des demandes identiques et plafond de 8 calculs simultanés conservés. Si le service reste indisponible, aucune production factice n’est substituée.
+Les appels sortants (y compris les nouvelles tentatives) sont espacés d’au moins 125 ms par processus serveur : au plus 8 départs/seconde. Un calcul fait au maximum 3 tentatives au total, avec délais progressifs et aléatoires sur erreurs réseau, HTTP 429, 529, 502, 503 ou 504. Un `Retry-After` valide impose un délai commun aux appels ; s’il dépasse le budget de 25 secondes, la requête échoue avec un message et ne retente pas prématurément. Les erreurs 4xx non transitoires ne sont pas répétées. Cache de 30 jours, déduplication des demandes identiques et plafond de 8 calculs simultanés conservés. Si le service reste indisponible, aucune production factice n’est substituée.
 
 Les limites internes sont par processus ; un déploiement multi-instance doit mutualiser le cache et le régulateur si les instances partagent une IP sortante. Le quota local de 20 demandes/minute utilise l’adresse du pair TCP : derrière un proxy, il est global au proxy tant qu’une politique de proxy de confiance n’est pas configurée. Ne pas faire confiance arbitrairement à X-Forwarded-For.
 
@@ -152,3 +152,20 @@ Les onglets panneaux, onduleur et batterie partagent un mode de prix et un monta
 En mode prix global, seul le kit et les supports/accessoires hors kit sont comptés. Les prix détaillés sont conservés pour revenir à ce mode, mais ne s’ajoutent pas au kit. La comparaison économique des composants est masquée faute de ventilation du devis, dans l’interface et les exports.
 
 L’estimation d’épuisement des cycles est le premier mois où le modèle atteint le seuil de la batterie, indépendamment de l’horizon financier. Si ce seuil n’est pas atteint pendant la durée de production des panneaux, le résultat le précise. Il ne s’agit pas d’une prédiction de panne.
+
+## Tableau de bord et cache (décembre 2026)
+
+- Page non liée au site : `/gestion-solaire`.
+- Définir `ADMIN_PASSWORD` dans l’environnement du service Node, puis redémarrer. Aucun mot de passe n’est enregistré dans le dépôt. Sans cette variable, l’administration reste désactivée.
+- En production HTTPS : définir `COOKIE_SECURE=1`. Le cookie d’accès expire après une heure ; cinq échecs de connexion imposent une pause de quinze minutes.
+- `DATA_DIR` désigne le répertoire persistant, inscriptible par Node. Par défaut : `.data/`. Préserver ce répertoire lors des déploiements et ne pas le servir publiquement.
+- Les statistiques et le cache survivent au redémarrage. Compteurs cumulés, détail des 90 derniers jours ; les navigateurs sont estimés avec un identifiant local renouvelé chaque jour. Aucune adresse IP n’est enregistrée dans ces statistiques. Les compteurs démarrent à l’installation de cette version ; ils ne reconstituent pas les visites passées.
+- PVGIS utilise le centre officiel de la commune choisie. Cache de 30 jours, limité à 2 500 entrées et partagé entre puissances installées (rendement calculé pour 1 kWc puis mis à l’échelle), orientation et inclinaison restent dans la clé, les pertes utilisateur sont appliquées après le cache. Les appels simultanés identiques sont mutualisés.
+- L’historique des 12 calculs de production est enregistré uniquement dans le navigateur, avec les paramètres et graphiques mensuels.
+
+### Pertes séparées
+
+PVGIS est systématiquement appelé avec `loss=0`. Ses corrections de température et d’incidence demeurent actives. Les résultats bruts sont mis en cache sans les hypothèses utilisateur de conversion ou de vieillissement.
+Le simulateur applique 3,5 % de pertes d’onduleur à la production PVGIS, puis 0,5 % de baisse annuelle des panneaux à partir de la deuxième année. Les deux valeurs sont modifiables. La saisie mensuelle manuelle représente une production déjà nette de l’onduleur ; elle ne subit donc que le vieillissement.
+Le rendement batterie par défaut est 85 % (repère NREL/NLR ATB 2025, système résidentiel), sa baisse de capacité annuelle 2 % (hypothèse simplifiée, pas donnée fabricant). Les scénarios enregistrés conservent leurs réglages batterie.
+Les pertes de câbles, salissures et ombrages locaux ne sont pas quantifiées séparément. La batterie est modélisée comme un stockage supplémentaire côté alternatif, approximation à adapter aux systèmes intégrés côté continu.

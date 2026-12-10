@@ -12,8 +12,8 @@ export function setupCitySearch({onSelect,root=document,search=searchCities}){
     const timeout=setTimeout(()=>request.abort(),30000);
     try{
       const cities=await search(query,{signal:request.signal});if(current!==version)return;
-      status.textContent=cities.length?'Choisissez votre commune, puis affinez le repère sur la carte.':'Aucune commune trouvée. Essayez un autre nom ou un code postal.';
-      for(const city of cities){const li=root.createElement('li'),choose=root.createElement('button');choose.type='button';choose.className='quiet';choose.textContent=city.name+' — '+city.postal+(city.department?' · '+city.department:'');choose.addEventListener('click',()=>{version++;onSelect(city);input.value=city.name;list.replaceChildren();status.textContent='Centre de '+city.name+' sélectionné. Déplacez le repère pour placer précisément vos panneaux.';});li.append(choose);list.append(li);}
+      status.textContent=cities.length?'Choisissez la commune utilisée pour PVGIS.':'Aucune commune trouvée. Essayez un autre nom ou un code postal.';
+      for(const city of cities){const li=root.createElement('li'),choose=root.createElement('button');choose.type='button';choose.className='quiet';choose.textContent=city.name+' — '+city.postal+(city.department?' · '+city.department:'');choose.addEventListener('click',()=>{version++;onSelect(city);input.value=city.name;list.replaceChildren();status.textContent='PVGIS utilisera le centre de '+city.name+'. Le repère précis reste indépendant.';});li.append(choose);list.append(li);}
     }catch(error){if(current===version)status.textContent=error.name==='AbortError'?'La recherche a expiré. Réessayez ou utilisez la carte.':error.message;}
     finally{clearTimeout(timeout);if(current===version)button.disabled=false;}
   }

@@ -6,7 +6,7 @@ import {simulate,MONTHS} from '../src/domain/simulation.js';
 import {reportSummary} from '../src/domain/report.js';
 import {CATALOG,productLink} from '../src/data/catalog.js';
 import {parsePvgisParams} from './pvgis.js';
-import {locationKey} from '../src/services/pvgis.js';
+import {locationKey,pvgisLocation} from '../src/services/pvgis.js';
 const ink='#202d35',green='#19766b',muted='#63727c',gold='#956b25',purple='#7d6ac8';
 const f=(n,d=0)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:d}).format(n).replace(/[\u202f\u00a0]/g,' ');
 const euro=n=>f(n)+' €',kwh=n=>f(n,1)+' kWh',pct=n=>f(n*100,1)+' %';
@@ -17,7 +17,7 @@ export function validateReport(c){
   parsePvgisParams(new URLSearchParams(c.location));
   if(!Number.isInteger(c.batteryCount)||c.batteryCount<1||c.batteryCount>100) throw Error('Nombre de batteries invalide.');
   if(!['manual','pvgis'].includes(c.productionMode))throw Error('Source de production invalide.');
-  if(c.productionMode==='pvgis' && (c.productionSource?.key!==locationKey(c.location)||!Array.isArray(c.productionSource.monthly)||c.production.some((v,i)=>v!==c.productionSource.monthly[i])))throw Error('Résultat PVGIS obsolète. Relancez la simulation.');
+  if(c.productionMode==='pvgis' && (c.productionSource?.key!==locationKey(pvgisLocation(c))||!Array.isArray(c.productionSource.monthly)||c.production.some((v,i)=>v!==c.productionSource.monthly[i])))throw Error('Résultat PVGIS obsolète. Relancez la simulation.');
   return c;
 }
 export async function generateReport(config){
@@ -80,13 +80,13 @@ export async function generateReport(config){
     ['Panneaux',c.location.panelCount+' × '+f(c.location.panelWatts)+' Wc'],
     ['Localisation GPS',f(c.location.lat,5)+' / '+f(c.location.lon,5)+(c.productionMode==='manual'?' (non utilisée en mode manuel)':'')],
     ['Orientation / inclinaison',f(c.location.azimuth)+'° depuis le nord / '+f(c.location.tilt)+'°'],
-    ['Pertes globales PVGIS',pct(c.location.loss/100)+(c.productionMode==='manual'?' (non appliquées à la saisie)':'')],
+    ['Pertes de conversion onduleur',pct(c.inverterLoss??0)+(c.productionMode==='manual'?' (déjà dans la saisie)':'')],
     ['Taux direct demandé / retenu',pct(c.directRate)+' / '+pct(r.firstYear.directRate)],
     ['Taux batterie demandé / retenu',pct(c.batteryEnabled?c.batteryRate:0)+' / '+pct(r.firstYear.batteryRate)],
     ['Capacité accessible / totale',s.batteryCount?kwh(s.capacity)+' / '+kwh(c.capacity):'Sans batterie'],
     ['Rendement aller-retour',c.batteryEnabled?pct(c.efficiency):'Sans objet'],
     ['Sollicitation annuelle',c.batteryEnabled?f(r.firstYear.cycles,1)+' cycles équivalents':'Sans objet'],
-    ['Vieillissement solaire / batterie', 'Inclus dans pertes / '+(c.batteryEnabled?pct(c.batteryFade)+'/an':'sans objet')],
+    ['Vieillissement solaire / batterie', pct(c.panelFade??0)+'/an / '+(c.batteryEnabled?pct(c.batteryFade)+'/an':'sans objet')],
     ['Préservation batterie',c.batteryEnabled&&c.preservation?c.socMin+'–'+c.socMax+' % ; au plus 1 parcours/jour':'Désactivée'],
   ];specs.forEach((v,i)=>row(...v,159+i*25));
   doc.roundedRect(42,500,511,250,10).fill('#fff8ea');section('Budget et tarifs',515,gold);
@@ -148,7 +148,7 @@ export async function generateReport(config){
   section('Orientation et pertes PVGIS',445);
   text('En France métropolitaine : plein sud, environ 30–35° pour la production annuelle ; près de 60° pour favoriser l’hiver (EDF solutions solaires). Comparez les simulations pour votre lieu et vos usages.',42,475,10,muted);
   doc.link(42,475,511,60,'https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/');
-  text('Le JRC recommande 14 % de pertes système, avec une provision moyenne de vieillissement. Aucune baisse annuelle supplémentaire n’est appliquée aux panneaux. Température et incidence sont calculées séparément par PVGIS.',42,565,10,muted);
+  text('PVGIS est appelé sans forfait de pertes (loss=0). Les pertes d’onduleur et la baisse annuelle des panneaux sont appliquées séparément par le simulateur. Température et incidence restent calculées par PVGIS. Câbles, salissures et ombrages locaux ne sont pas chiffrés séparément.',42,565,10,muted);
   doc.link(42,565,511,105,'https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en');
   const range=doc.bufferedPageRange();
   for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Pingouin Solaire',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}

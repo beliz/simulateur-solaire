@@ -22,7 +22,7 @@ test('Conservation de l’énergie avec pertes et plafonds',()=>{
   }
 });
 test('1000 produits : 300 directs, 200 chargés, 180 restitués',()=>{
-  const c={...freshState(),production:Array(12).fill(1000),consumption:Array(12).fill(2000),batteryRate:0.18};
+  const c={...freshState(),production:Array(12).fill(1000),consumption:Array(12).fill(2000),batteryRate:0.18,efficiency:0.9};
   const m=calculateYear(c).months[0];
   near(m.direct,300);near(m.charge,200);near(m.battery,180);near(m.losses,20);near(m.unused,500);near(m.grid,1520);
 });
@@ -41,7 +41,7 @@ test('Surplus insuffisant : pertes prises une seule fois',()=>{
 });
 test('Amortissement et gain incrémental sans anciens frais d’entretien',()=>{
   const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),
-    directRate:0.5,batteryRate:0.3,solarCost:300,batteryCost:200,price:1,degradation:0,batteryFade:0,
+    directRate:0.5,batteryRate:0.3,solarCost:300,batteryCost:200,price:1,degradation:0,batteryFade:0,panelFade:0,
     maintenance:100,batteryMaintenance:10,replacementYear:2,replacementCost:150};
   const r=simulate(c);
   near(r.rows[1].solar,300);near(r.payback.solar,0.5);
@@ -60,7 +60,7 @@ test('Les données invalides sont refusées',()=>{
 });
 test('Paramètres PVGIS bornés et explicites',()=>{
   const values={lat:46,lon:4,tilt:30,azimuth:180,panelCount:8,panelWatts:400,loss:14};
-  assert.deepEqual(parsePvgisParams(new URLSearchParams(values)),values);
+  assert.deepEqual(parsePvgisParams(new URLSearchParams(values)),{...values,loss:0});
   assert.throws(()=>parsePvgisParams(new URLSearchParams({...values,lat:100})));
   assert.throws(()=>parsePvgisParams(new URLSearchParams({...values,panelCount:1.5})));
   assert.throws(()=>parsePvgisParams(new URLSearchParams({...values,lat:''})));

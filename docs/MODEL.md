@@ -62,7 +62,7 @@ Amortissement : premier passage d’un bilan annuel négatif à positif, interpo
 
 ## Production et provenance
 
-Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géographique n’est deviné. En mode PVGIS, le résultat est attaché à une clé comprenant coordonnées, orientation, inclinaison, puissance et pertes. Modifier ces paramètres rend le résultat obsolète et masque le bilan jusqu’au nouveau calcul. La date et les paramètres du résultat sont conservés localement.
+Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géographique n’est deviné. En mode PVGIS, le résultat est attaché à une clé comprenant commune, orientation, inclinaison et puissance. Modifier ces paramètres rend le résultat obsolète et masque le bilan jusqu’au nouveau calcul. Le repère GPS précis ne change pas le centre de commune utilisé. Les pertes sont appliquées localement, sans nouvel appel PVGIS. La date et les paramètres du résultat sont conservés localement.
 
 ## Horizon et durées de vie (v0.4)
 
@@ -80,3 +80,13 @@ Les durées de vie des onduleurs, coûts de remplacement associés et évolution
 ## Consommation et migration
 
 La consommation utilisée par le moteur reprend les 12 valeurs du foyer. Les anciennes sauvegardes sont migrées depuis `baseConsumption` : l’ancien ajout de recharge électrique est retiré, sans modifier la consommation saisie du foyer.
+
+## Pertes séparées (décembre 2026)
+
+PVGIS reçoit toujours `loss=0`, sans désactiver son modèle de température ou d’incidence. Le cache serveur conserve une production pour 1 kWc au centre officiel de la commune, pendant 30 jours. La puissance installée est appliquée ensuite.
+
+En mode PVGIS, pour l’année n : `P(n) = P_PVGIS × (1 − inverterLoss) × (1 − panelFade)^(n−1)`. En mode manuel, les kWh saisis sont déjà nets de conversion onduleur : seule la baisse annuelle est appliquée. Valeurs initiales : 3,5 % de pertes onduleur et 0,5 %/an pour les panneaux.
+
+Le stockage applique ensuite son rendement aller-retour (85 % par défaut) uniquement à l’énergie qui le traverse. Sa baisse de capacité annuelle de 2 % est une hypothèse simplifiée, modifiable et indépendante du seuil de cycles. Ce modèle correspond à un stockage couplé côté alternatif ; un système intégré côté continu peut avoir d’autres chemins de conversion. Les pertes des câbles, salissures et ombrages proches ne sont pas quantifiées séparément.
+
+Les aides de l’interface citent les sources JRC, SMA, Enphase et NREL/NLR. Les anciens résultats PVGIS sont invalidés lors de la migration pour éviter de leur appliquer deux fois les pertes système. Les réglages de batterie déjà enregistrés sont conservés.

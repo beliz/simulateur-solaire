@@ -44,13 +44,13 @@ export function financeChart(rows,enabled,canCompare=true) {
   for(const key of keys) {
     const points=rows.map(r=>(L+(W-L-R)*r.year/horizon)+','+y(r[key])).join(' ');
     svg+='<polyline points="'+points+'" fill="none" stroke="'+colors[key]+'" stroke-width="3" stroke-linejoin="round"/>';
-    for(const row of rows) svg+='<circle cx="'+(L+(W-L-R)*row.year/horizon)+'" cy="'+y(row[key])+'" r="3" fill="'+colors[key]+'"><title>Année '+row.year+' : '+euro(row[key])+'</title></circle>';
+    for(const row of rows) svg+='<circle cx="'+(L+(W-L-R)*row.year/horizon)+'" cy="'+y(row[key])+'" r="3" fill="'+colors[key]+'"></circle>';
   }
   const step=(W-L-R)/horizon;
   for(const row of rows){
     const x=L+step*row.year,tipX=Math.max(L,Math.min(W-R-255,x-125));
     const label='Année '+row.year+' · Tarif : '+fmt(row.price,4)+' €/kWh';
-    svg+='<g class="year-hit" tabindex="0" role="button" aria-label="'+label+' · '+keys.map(k=>euro(row[k])).join(' / ')+'"><rect x="'+Math.max(L,x-step/2)+'" y="'+T+'" width="'+(row.year===0||row.year===horizon?step/2:step)+'" height="'+(H-T-B)+'" fill="transparent" pointer-events="all"/><g class="finance-tip" pointer-events="none"><line x1="'+x+'" x2="'+x+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#45655b" stroke-dasharray="4 4"/><rect x="'+tipX+'" y="24" width="255" height="'+(keys.length===2?90:70)+'" rx="8" fill="#143d34"/><text x="'+(tipX+12)+'" y="45" fill="white" style="fill:white;font-weight:700">'+label+'</text>'+keys.map((k,i)=>'<text x="'+(tipX+12)+'" y="'+(69+i*22)+'" style="fill:white">'+(!canCompare?'Kit':k==='solar'?'Panneaux':'Avec batterie')+' : '+euro(row[k])+'</text>').join('')+'</g></g>';
+    svg+='<g class="year-hit" tabindex="0" role="button" aria-label="'+label+' · '+keys.map(k=>(!canCompare?'Kit':k==='solar'?'Panneaux':'Avec batterie')+' : '+euro(row[k])).join(' · ')+'"><rect x="'+Math.max(L,x-step/2)+'" y="'+T+'" width="'+(row.year===0||row.year===horizon?step/2:step)+'" height="'+(H-T-B)+'" fill="transparent" pointer-events="all"/><g class="finance-tip" pointer-events="none"><line x1="'+x+'" x2="'+x+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#45655b" stroke-dasharray="4 4"/><rect x="'+tipX+'" y="24" width="255" height="'+(keys.length===2?90:70)+'" rx="8" fill="#143d34"/><text x="'+(tipX+12)+'" y="45" fill="white" style="fill:white;font-weight:700">'+label+'</text>'+keys.map((k,i)=>'<text x="'+(tipX+12)+'" y="'+(69+i*22)+'" style="fill:white">'+(!canCompare?'Kit':k==='solar'?'Panneaux':'Avec batterie')+' : '+euro(row[k])+'</text>').join('')+'</g></g>';
   }
   return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Bilan financier cumulé sur la durée choisie. Le franchissement de zéro représente le premier amortissement.">'+svg+'</svg>';
 }
