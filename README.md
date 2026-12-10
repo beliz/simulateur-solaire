@@ -151,7 +151,7 @@ Les onglets panneaux, onduleur et batterie partagent un mode de prix et un monta
 
 En mode prix global, seul le kit et les supports/accessoires hors kit sont comptés. Les prix détaillés sont conservés pour revenir à ce mode, mais ne s’ajoutent pas au kit. La comparaison économique des composants est masquée faute de ventilation du devis, dans l’interface et les exports.
 
-L’estimation d’épuisement des cycles est le premier mois où le modèle atteint le seuil de la batterie, indépendamment de l’horizon financier. Si ce seuil n’est pas atteint pendant la durée de production des panneaux, le résultat le précise. Il ne s’agit pas d’une prédiction de panne.
+La durée théorique d’épuisement des cycles répète le rythme mensuel d’utilisation de la première année, sans limite liée à l’horizon financier ou à la durée des panneaux. Elle peut donc dépasser 30 ans. En l’absence de cycles utilisés, elle n’est pas estimable. Les dates de remplacement et les bilans financiers continuent à utiliser le modèle complet de vieillissement, avec arrêt de production à la fin de vie des panneaux. Il ne s’agit pas d’une prédiction de panne.
 
 ## Tableau de bord et cache (décembre 2026)
 

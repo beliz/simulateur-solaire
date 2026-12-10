@@ -124,7 +124,7 @@ export async function generateReport(config){
   doc.addPage();title('Durées de vie et repères');
   section('Conventions de durée de vie',133);
   text('Étude : '+c.studyYears+' ans. Production arrêtée après '+c.panelLifetimeYears+' ans, sans remplacement automatique des panneaux.\nBatterie : seuil de '+f(c.batteryLifetimeCycles)+' cycles complets équivalents. Le calcul arrête sa contribution à ce seuil jusqu’au remplacement programmé éventuel. Ce seuil est une convention économique, pas une prédiction de panne. Le vieillissement calendaire et les cycles sont distincts.\nRendement de 90 % : pour 1 kWh chargé, 0,9 kWh est restitué aux appareils. Les pertes ne sont comptées qu’une fois.',42,162,10,muted);
-  if(c.batteryEnabled)text('Épuisement des cycles estimé : '+lifetimeLabel(r.batteryLifetimeMonths,c.panelLifetimeYears)+'. Estimation mensuelle, hors prédiction de panne.',42,292,10,green);
+  if(c.batteryEnabled)text('Épuisement des cycles estimé : '+lifetimeLabel(r.batteryLifetimeMonths,c.panelLifetimeYears)+'. Durée théorique au rythme de la première année, hors prédiction de panne.',42,292,10,green);
   if(r.notices.length)text(r.notices.join('\n'),42,340,9,gold);
   section('Sources pour choisir vos hypothèses',440);
   const citations=[

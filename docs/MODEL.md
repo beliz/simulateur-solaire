@@ -90,3 +90,9 @@ En mode PVGIS, pour l’année n : `P(n) = P_PVGIS × (1 − inverterLoss) × (1
 Le stockage applique ensuite son rendement aller-retour (85 % par défaut) uniquement à l’énergie qui le traverse. Sa baisse de capacité annuelle de 2 % est une hypothèse simplifiée, modifiable et indépendante du seuil de cycles. Ce modèle correspond à un stockage couplé côté alternatif ; un système intégré côté continu peut avoir d’autres chemins de conversion. Les pertes des câbles, salissures et ombrages proches ne sont pas quantifiées séparément.
 
 Les aides de l’interface citent les sources JRC, SMA, Enphase et NREL/NLR. Les anciens résultats PVGIS sont invalidés lors de la migration pour éviter de leur appliquer deux fois les pertes système. Les réglages de batterie déjà enregistrés sont conservés.
+
+## Indicateur de durée théorique des cycles
+
+L’indicateur affiché en années et mois répète les cycles mensuels de la première année sans plafonner le calcul à la durée de vie des panneaux ou à l’horizon financier. La consommation de cycles de référence est calculée sans retrait prématuré de la batterie. À 24 cycles/an, un budget de 1 080 cycles donne ainsi 45 ans. Sans utilisation de batterie, la durée n’est pas estimable.
+
+Cette projection à usage constant ne modifie pas les retraits ou achats simulés dans les flux financiers : ceux-ci conservent le vieillissement annuel et l’arrêt de production des panneaux.

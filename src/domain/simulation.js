@@ -119,10 +119,20 @@ export function simulate(config) {
     notices.push('Le taux via batterie est plafonné par les besoins restants, le surplus après pertes et, si la préservation est activée, la plage de capacité accessible (un parcours par jour au maximum).');
   if(c.batteryEnabled && firstYear.cycles>365)
     notices.push('Ce scénario exige plus d’un cycle complet équivalent par jour en moyenne. Vérifiez sa faisabilité : le calcul mensuel ne la garantit pas.');
-  const lifetimeLedger=newLedger();
-  if(c.batteryEnabled)for(let y=1;y<=(c.panelLifetimeYears??30)&&!lifetimeLedger.retired;y++)runYear({...c,replacementMode:'none'},y,lifetimeLedger);
-  const retirement=lifetimeLedger.events[0];
-  const batteryLifetimeMonths=retirement?(retirement.year-1)*12+retirement.month:null;
+  // Separate cycle-budget indicator: repeat the first year's monthly usage indefinitely.
+  // Financial retirement events still use the full ageing model and panel lifetime above.
+  const reference=c.batteryEnabled?runYear({...c,batteryLifetimeCycles:Infinity,replacementMode:'none'},1,newLedger()):null;
+  const monthlyCycles=reference?reference.months.map(m=>m.battery/c.capacity):[];
+  const annualCycles=sum(monthlyCycles),limit=c.batteryLifetimeCycles??6000;
+  let batteryLifetimeMonths=null;
+  if(annualCycles>0){
+    const fullYears=Math.max(0,Math.ceil(limit/annualCycles)-1);
+    let used=fullYears*annualCycles;
+    for(let i=0;i<12;i++){
+      used+=monthlyCycles[i];
+      if(used>=limit-1e-8){batteryLifetimeMonths=fullYears*12+i+1;break;}
+    }
+  }
   return {studyYears,years,costs,batteryLifetimeMonths,retirements:ledger.events,firstYear,rows,notices,payback:{solar:costs.canCompare?crossing(rows,'solar'):null,combined:crossing(rows,'combined'),
     incremental:costs.canCompare&&c.batteryEnabled?crossing(rows,'incremental'):null}};
 }

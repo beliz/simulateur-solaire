@@ -133,13 +133,14 @@ function renderResults() {
   const summary=reportSummary(state,result),horizon=r.studyYears,costs=investment(state);
   $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
   const productionSource=state.productionSource,pvgisAnnual=productionSource?.provider==='PVGIS 5.3'?energy(sum(productionSource.monthly)*(1-state.inverterLoss))+' / an':null;
-  $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(PVGIS : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage utilisable</small><strong>'+(withBattery?fmt(summary.capacity,2)+' kWh':'Sans batterie')+'</strong></div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>'+(withBattery?'<div>'+icon('battery')+'<small>Durée de vie batterie · épuisement des cycles</small><strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></div>':'');
+  $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Maximum : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>'+(withBattery?'<div>'+icon('battery')+'<small>Durée de vie batterie · épuisement des cycles</small><strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></div>':'');
 
   const gross=(t.direct+t.battery)*state.price;
-  $('metrics').innerHTML=metric('Économies d’électricité / an',euro(gross),'Première année',true)+
-    metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
-    metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile')+
+  $('metrics').innerHTML=metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
+    metric('Économies d’électricité / an',euro(gross),'Première année',true)+
     metric('Bilan net à '+horizon+' ans',euro(withBattery?last.combined:last.solar),'Achat et frais inclus');
+  $('secondary-metrics').innerHTML=(withBattery?metric('Durée de vie de la batterie — épuisement des cycles',lifetimeLabel(r.batteryLifetimeMonths),'Durée théorique au rythme d’utilisation de la première année, indépendamment de la durée des panneaux. Ne prédit pas une panne.',true):'')+
+    metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile');
   $('monthly-chart').innerHTML=monthlyChart(a.months);
   $('finance-chart').innerHTML=financeChart(r.rows,withBattery,costs.canCompare);
   $('finance-detail').textContent='Survolez une année du graphique pour afficher son bilan et le prix du kWh.';
@@ -159,7 +160,6 @@ function renderResults() {
   $('rate-summary').innerHTML='<span>Direct demandé : <strong>'+percent(state.directRate)+'</strong> · retenu : <strong>'+percent(a.directRate)+'</strong></span>'+
     (withBattery?'<span>Batterie demandée : <strong>'+percent(state.batteryRate)+'</strong> · retenue : <strong>'+percent(a.batteryRate)+'</strong></span><span><strong>'+fmt(a.cycles,1)+' cycles équivalents/an</strong> · '+fmt(a.cycles/365,2)+'/jour en moyenne</span>':'');
   if(withBattery)$('rate-summary').insertAdjacentHTML('beforeend','<span>Durée estimée avant épuisement des cycles : <strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></span>');
-  if(withBattery)$('metrics').insertAdjacentHTML('beforeend',metric('Durée de vie de la batterie — épuisement des cycles',lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears),'Estimation mensuelle du premier seuil de cycles ; ne prédit pas une panne.',true));
   $('notices').replaceChildren(...r.notices.map(message=>{
     const el=document.createElement('p');el.className='notice';el.textContent=message;return el;
   }));
