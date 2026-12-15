@@ -4,8 +4,9 @@ import {investment} from '../src/domain/costs.js';
 import {fileURLToPath} from 'node:url';
 import PDFDocument from 'pdfkit';
 import {simulate,MONTHS} from '../src/domain/simulation.js';
-import {reportSummary} from '../src/domain/report.js';
-import {CATALOG,productLink} from '../src/data/catalog.js';
+import {photos} from '../src/data/photos.js';
+import {reportSummary,installation,storageExplanation,outcome} from '../src/domain/report.js';
+import {productLink} from '../src/data/catalog.js';
 import {parsePvgisParams} from './pvgis.js';
 import {locationKey,pvgisLocation} from '../src/services/pvgis.js';
 const ink='#202d35',green='#19766b',muted='#63727c',gold='#956b25',purple='#7d6ac8';
@@ -53,27 +54,97 @@ export async function generateReport(config){
     doc.rect(42,y,511,34).fill('#edf4f1');headers.forEach((h,i)=>text(h,xs[i]+5,y+7,8,green,widths[i]-8));y+=34;
     for(const values of rows){values.forEach((v,i)=>text(v,xs[i]+5,y+8,8,ink,widths[i]-8));doc.moveTo(42,y+27).lineTo(553,y+27).strokeColor('#e3e9e8').lineWidth(.5).stroke();y+=28;}
   }
-  title('Les panneaux solaires,\nc’est rentable ?');
-  text('Rapport du '+new Date().toLocaleDateString('fr-FR')+' · '+s.kit,42,137,10,muted);
-  const source=c.productionMode==='pvgis'?'Production estimée par PVGIS':c.manualEdited?'Production saisie manuellement':'DONNÉES D’EXEMPLE - à remplacer pour votre projet';
-  text(source,42,162,10,gold);
-  doc.roundedRect(42,194,511,112,10).fill('#edf6f2');
-  row('Consommation annuelle',kwh(s.annualConsumption)+'/an',210);
-  row('Puissance photovoltaïque',f(s.peakWatts)+' Wc',232);
-  row('Stockage utilisable',s.batteryCount?kwh(s.capacity):'Sans batterie',254);
-  row('Autoconsommation utile retenue',pct(s.actualRate)+' (répartition avant stockage : '+pct(s.requestedRate)+')',276);
-  section('Résultats de la première année',329);
-  row('Économies d’électricité',euro(r.firstYear.useful*c.price),356,green);
-  row('Besoins couverts par le solaire',pct(r.firstYear.autonomy),379);
-  row('Électricité achetée au réseau',kwh(t.grid),402);
-  row('Investissement initial total',euro(costs.total),425,ink);
-  section('Consommation et production mensuelles',449);
-  chart(true,481,175);
-  text('Or : direct   /   Violet : batterie   /   Gris : réseau public   /   Courbe verte : production',42,690,9,muted);
-  text('Les barres représentent la consommation. Le bilan est calculé mois par mois à partir des taux choisis ; il ne prédit pas les usages heure par heure.',42,716,9,muted);
+
+  const {product,rows:details}=installation(c);
+  const note=(message,y,h)=>{
+    doc.roundedRect(42,y,511,h,8).fill('#edf6f2');
+    text(message,54,y+10,10,green,486);
+  };
+  title('Votre installation');
+  const city=typeof c.city?.name==='string'?c.city.name.slice(0,55):'Non renseignée';
+  text(new Date().toLocaleDateString('fr-FR')+'   /   '+city,42,119,10,muted);
+  row('Consommation annuelle',kwh(s.annualConsumption),146);
+  row('Production Max · première année',kwh(t.production),167);
+  row('Autoconsommation utile',pct(s.actualRate)+' · direct '+pct(r.firstYear.directRate)+(c.batteryEnabled?' · batterie '+pct(r.firstYear.batteryRate):''),188);
+  if(c.batteryEnabled)row('Stockage brut / utilisable',kwh(c.capacity)+' / '+kwh(s.capacity),209);
+  doc.roundedRect(42,240,511,198,8).fill('#f5f8f8');
+  text(product.label,54,252,11,green);
+  const image=photos[product.id];
+  if(image)doc.image(image,385,277,{fit:[155,135],align:'center',valign:'center'});
+  details.forEach(([label,value],i)=>{
+    text(label,54,282+27*i,9,muted,103);
+    text(value,160,282+27*i,9,ink,222);
+  });
+  const link=productLink(product);
+  if(link){
+    text('Vérifier le prix de ce kit ↗',54,413,9,green,230);
+    doc.link(54,412,150,15,link.url);
+  }
+  section('Votre simulation',462);
+  note(outcome(c,r),490,72);
+  const cards=[['Investissement total',euro(costs.total),'Installation tout inclus'],
+    ['Économies d’électricité',euro(r.firstYear.useful*c.price),'Première année'],
+    ['Bilan net à '+yearLabel(r.studyYears),euro(r.rows.at(-1).combined),'Achat et frais inclus']];
+  cards.forEach(([name,value,caption],i)=>{
+    const x=42+i*173;
+    doc.roundedRect(x,580,164,92,8).fill(i===2&&r.rows.at(-1).combined>=0?'#d7efe5':'#f3f6f7');
+    text(name,x+10,592,10,ink,146);text(value,x+10,616,14,green,146);text(caption,x+10,647,9,muted,146);
+  });
+  text(c.productionMode==='pvgis'?(c.location.panelCount?'Production estimée par PVGIS':'Sans panneaux'):c.manualEdited?'Production saisie manuellement':'Production d’exemple à personnaliser',42,704,10,gold);
+
+  doc.addPage();title('Votre énergie, mois par mois');
+  text('Première année · kWh',42,122,10,muted);
+  chart(true,160,188);
+  text('Or · direct    '+(c.batteryEnabled?'Violet · batterie    ':'')+'Gris · réseau public    Courbe verte · production',42,389,9,muted);
+  text('Les flux sont estimés à partir de vos taux d’autoconsommation, sans simulation horaire.',42,415,10,muted);
+  section('Où va votre production ?',468);
+  const parts=[['Direct',t.direct,green],...(c.batteryEnabled?[['Vers la batterie',t.charge,purple]]:[]),['Surplus non valorisé',t.unused,'#d7e1e6']];
+  let x=42;
+  parts.forEach(([label,value,color],i)=>{
+    const width=511*value/(t.production||1);
+    doc.rect(x,505,width,16).fill(color);x+=width;
+    text(label,42+i*170,537,9,muted,164);
+    text(kwh(value),42+i*170,554,11,ink,164);
+  });
+  text('Cette part non valorisée peut être réduite en augmentant votre taux d’autoconsommation.',42,590,10,muted);
+  const explanation=storageExplanation(c,r.firstYear);
+  if(explanation)note(explanation,630,118);
+
+  if(c.batteryEnabled){
+    doc.addPage();title('Capacité et utilisation de la batterie');
+    const life=r.firstBattery;
+    row('Durée de vie retenue',yearLabel(life.elapsedYears),138);
+    row('Cycles équivalents la première année',f(r.firstYear.cycles,1)+' / an',166);
+    row('Cycles estimés sur la durée retenue',f(life.cycles)+' cycles',194);
+    row('Repère constructeur',f(c.batteryLifetimeCycles)+' cycles',222);
+    table(['Temps écoulé','Capacité restante','Capacité totale','Utilisable'],capacityMilestones(life.elapsedYears).map(year=>{
+      const h=batteryHealth(c,year);
+      return [year?yearLabel(year):'Au départ',pct(h.remaining),kwh(h.capacity),kwh(h.usable)];
+    }),267,[120,140,130,121]);
+    note('HTW Berlin observe généralement 150 à 300 cycles complets équivalents par an selon le dimensionnement et les usages.',531,62);
+    if(r.studyYears>life.elapsedYears)text('À partir de l’année '+(life.elapsedYears+1)+', seule la consommation directe de la production solaire réduit la facture.',42,622,10,ink);
+  }
+  const financialRows=r.rows.map(v=>[v.year,f(v.solarSaving+v.batterySaving,1),f(v.combined,1)]);
+  for(let offset=0;offset<financialRows.length;offset+=11){
+    doc.addPage();title('Rentabilité sur '+yearLabel(r.studyYears));
+    if(offset===0){
+      text('Bilan net cumulé de l’installation complète en euros',42,125,9,muted);
+      chart(false,157,143);
+    }else text('Détail des années '+financialRows[offset][0]+' à '+financialRows[Math.min(offset+10,financialRows.length-1)][0],42,128,10,muted);
+    table(['Année','Économies','Bilan cumulé'],financialRows.slice(offset,offset+11),offset===0?335:155,[95,200,216]);
+    text('Amortissement estimé · '+payback(r.payback.combined,r.studyYears),42,697,10,green);
+  }
+
+  doc.addPage();title('Bilan énergétique détaillé');
+  text('Première année · toutes les quantités en kWh',42,128,10,muted);
+  const fields=['consumption','production','direct','battery','charge','losses','unused','grid'];
+  const rows=r.firstYear.months.map((m,i)=>[MONTHS[i],...fields.map(k=>f(m[k],1))]);rows.push(['Total',...fields.map(k=>f(t[k],1))]);
+  table(['Mois','Conso.','Prod.','Direct','Batterie\nutile','Charge','Pertes','Surplus','Réseau'],rows,155,[43,59,59,59,59,58,58,58,58]);
+  section('Lecture du bilan',584);
+  text('Production = consommation directe + énergie restituée par la batterie + pertes de stockage + surplus non valorisé.\nConsommation = solaire direct + énergie restituée par la batterie + achats au réseau.\nLa charge de la batterie inclut les pertes ; seule l’énergie restituée fait économiser de l’électricité.',42,614,10,muted);
+  text('Les limites de durée de vie et les alertes sont détaillées en fin de rapport.',42,710,9,gold);
 
   doc.addPage();title('Configuration et hypothèses');
-  section('Installation et usages',130);
   const specs=[
     ['Durée de l’étude / panneaux',yearLabel(r.studyYears)+' / '+yearLabel(c.panelLifetimeYears)],
     ['Durée retenue / repère fabricant',c.batteryEnabled?yearLabel(c.batteryLifetimeYears)+' / '+f(c.batteryLifetimeCycles)+' cycles':'Sans objet'],
@@ -88,89 +159,12 @@ export async function generateReport(config){
     ['Rendement aller-retour',c.batteryEnabled?pct(c.efficiency):'Sans objet'],
     ['Sollicitation annuelle',c.batteryEnabled?f(r.firstYear.cycles,1)+' cycles équivalents':'Sans objet'],
     ['Vieillissement solaire / batterie', pct(c.panelFade??0)+'/an / '+(c.batteryEnabled?pct(c.batteryFade)+'/an':'sans objet')],
-    ['Préservation batterie',c.batteryEnabled&&c.preservation?c.socMin+'–'+c.socMax+' % ; au plus 1 parcours/jour':'Désactivée'],
-  ];specs.forEach((v,i)=>row(...v,159+i*25));
-  doc.roundedRect(42,500,511,250,10).fill('#f5f7f8');section('Budget et tarifs',515,ink);
-  const money=[['Prix du kWh acheté',f(c.price,4)+' €/kWh TTC'],['Évolution annuelle du tarif',pct(c.priceGrowth)],[costs.canCompare?'Panneaux, onduleur et accessoires':'Kit et accessoires hors kit',euro(costs.canCompare?costs.solar:costs.total)],['Coût de la batterie',costs.canCompare?euro(costs.battery):'Inclus dans le kit'],['Remplacement batterie',c.batteryEnabled&&c.replacementMode==='duration'?'Après '+yearLabel(c.batteryLifetimeYears)+' · '+euro(c.replacementCost)+' par remplacement':'Aucun remplacement programmé']];
-  money.forEach((v,i)=>row(...v,546+i*30,ink));
+    ['Préservation batterie',c.batteryEnabled&&c.preservation?c.socMin+'–'+c.socMax+' % · au plus 1 parcours/jour':'Désactivée'],
+  ];specs.forEach((v,i)=>row(...v,129+i*24));
 
-  doc.addPage();title('Bilan énergétique détaillé');
-  text('Première année · toutes les quantités en kWh',42,128,10,muted);
-  const fields=['consumption','production','direct','battery','charge','losses','unused','grid'];
-  const rows=r.firstYear.months.map((m,i)=>[MONTHS[i],...fields.map(k=>f(m[k],1))]);rows.push(['Total',...fields.map(k=>f(t[k],1))]);
-  table(['Mois','Conso.','Prod.','Direct','Batterie\nutile','Charge','Pertes','Surplus','Réseau'],rows,155,[43,59,59,59,59,58,58,58,58]);
-  section('Lecture du bilan',584);
-  text('Production = consommation directe + énergie restituée par la batterie + pertes de stockage + surplus non valorisé.\nConsommation = solaire direct + énergie restituée par la batterie + achats au réseau.\nLa charge de la batterie inclut les pertes ; seule l’énergie restituée fait économiser de l’électricité.',42,614,10,muted);
-  text('Les limites de durée de vie et les alertes sont détaillées en fin de rapport.',42,710,9,gold);
-
-  const financialRows=r.rows.map(v=>[v.year,f(v.solarSaving+v.batterySaving,1),f(v.replacement,1),f(v.combined,1)]);
-  for(let offset=0;offset<financialRows.length;offset+=11){
-    doc.addPage();title('Rentabilité sur '+yearLabel(r.studyYears));
-    if(offset===0){
-      text('Bilan net cumulé de l’installation complète en euros',42,125,9,muted);
-      chart(false,157,143);
-    }else text('Détail des années '+financialRows[offset][0]+' à '+financialRows[Math.min(offset+10,financialRows.length-1)][0],42,128,10,muted);
-    table(['Année','Économies','Remplacement','Bilan cumulé'],financialRows.slice(offset,offset+11),offset===0?335:155,[65,145,145,156]);
-    text('Amortissement estimé · '+payback(r.payback.combined,r.studyYears),42,697,10,green);
-  }
-
-  doc.addPage();title('Votre projet solaire');
-  section('Votre bilan',133);
-  row('Investissement total',euro(costs.total),173);
-  row('Économies la première année',euro(r.firstYear.useful*c.price),211);
-  row('Bilan net à '+yearLabel(r.studyYears),euro(r.rows.at(-1).combined),249,green);
-  row('Amortissement estimé',payback(r.payback.combined,r.studyYears),287);
-  row('Production annuelle',kwh(t.production),325);
-  row('Consommation annuelle',kwh(t.consumption),363);
-  row('Hausse annuelle du prix du kWh',pct(c.priceGrowth),401);
-  section('Provenance de la production',493);
-  text(source+(c.productionMode==='pvgis'?'\nPVGIS 5.3, calcul récupéré le '+String(c.productionSource.retrievedAt).slice(0,10):'\nLes valeurs mensuelles saisies sont reproduites dans le bilan énergétique.'),42,523,10,muted);
-  const preset=CATALOG.find(p=>p.id===c.catalogId);
-  if(preset?.source){section('Préconfiguration '+(preset.brand||''),589);text(preset.label+'\nCaractéristiques vérifiées le '+preset.verifiedAt+'. Capacité nominale : '+kwh(preset.nominalUnitKWh*preset.batteryCount)+'. La plage de préservation réduit séparément la capacité accessible. Rendement et prix restent modifiables.\n'+preset.source,42,618,10,muted);}
-  doc.addPage();title('Durées de vie et repères');
-  section('Conventions de durée de vie',133);
-  text('Étude sur '+yearLabel(r.studyYears)+'. La production des panneaux est prévue sur '+yearLabel(c.panelLifetimeYears)+'.',42,162,10,muted);
-  if(r.firstBattery){
-    const life=r.firstBattery;
-    text('Batterie initiale · '+yearLabel(life.elapsedYears)+' de fonctionnement retenus. Capacité estimée à cette échéance · '+kwh(life.capacity)+' sur '+kwh(c.capacity)+' au départ. Cycles estimés · '+f(life.cycles)+' pour '+f(c.batteryLifetimeCycles)+' annoncés.',42,201,10,green);
-    text('Les cycles sont indicatifs. '+(c.replacementMode==='duration'?'Si l’étude se poursuit, le remplacement est facturé la première année où le stockage est de nouveau utile.':'Après la durée retenue, les panneaux continuent à alimenter la maison sans stockage.'),42,269,10,muted);
-  }
-  if(r.notices.length)text(r.notices.join('\n'),42,340,9,gold);
-  section('Sources pour choisir vos hypothèses',440);
-  const citations=[
-    ['JRC : autoconsommation selon production et consommation','https://publications.jrc.ec.europa.eu/repository/handle/JRC89291'],
-    ['ADEME : déplacer les usages vers les heures solaires','https://www.ademe.fr/wp-content/uploads/2025/01/avis-ademe-autoconsommation-photovoltaique_-janvier-2025.pdf'],
-    ['HTW Berlin : dimensionnement et utilisation des batteries','https://solar.htw-berlin.de/faq-unabhaengigkeitsrechner/'],
-    ['Jordan & Kurtz (2013) : médiane historique de dégradation 0,5 %/an','https://doi.org/10.1002/pip.1182']
-  ];
-  citations.forEach(([label,url],i)=>{
-    text(label,42,471+i*40,9,green);
-    doc.link(42,471+i*40,511,30,url);
-    text('Ouvrir la source',42,487+i*40,8,muted);
-  });
-  const chosenLink=productLink(preset);
-  if(chosenLink){text('Voir le kit sélectionné'+(chosenLink.affiliated?' (lien affilié)':''),42,651,10,green);doc.link(42,651,511,25,chosenLink.url);}
-  text('Les taux documentés sont des repères, pas une promesse pour ce logement. Les curseurs portent sur la production : 30 % en direct + 40 % vers la batterie = 70 % orientés vers le foyer avant pertes du stockage. Le bilan ne valorise que les kWh utiles après pertes. Les courbes horaires et l’état de charge ne sont pas simulés.',42,693,9,muted);
-  doc.addPage();title('Repères de consommation et production');
-  section('Consommation du foyer',310);
-  text('Exemples EDF : 2 personnes / 70 m², 3 200 kWh/an pour les usages courants ou 8 200 avec chauffage et eau chaude électriques. 4 personnes / 120 m² : 5 800 ou 12 000 kWh/an. Ce ne sont pas des moyennes nationales par taille de foyer. Consultez le détail dans votre espace client fournisseur.',42,340,10,muted);
-  doc.link(42,340,511,80,'https://particulier.edf.fr/fr/accueil/guide-energie/electricite/estimation-consommation-electricite.html');
-  section('Orientation et production',445);
-  text('En France métropolitaine : plein sud, environ 30–35° pour la production annuelle ; près de 60° pour favoriser l’hiver (EDF solutions solaires). Comparez les simulations pour votre lieu et vos usages.',42,475,10,muted);
-  doc.link(42,475,511,60,'https://www.edf-solutions-solaires.com/guide-solaire/inclinaison-panneaux-solaires/');
-  text('PVGIS estime l’ensoleillement de la commune à partir de données satellitaires et météorologiques. Comparez les résultats à plusieurs inclinaisons pour voir comment la production varie selon la saison.',42,565,10,muted);
-  doc.link(42,565,511,105,'https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/general-information/data-sources-calculation-methods_en');
-  if(c.batteryEnabled){
-    doc.addPage();title('Capacité et utilisation de la batterie');
-    section('Première année',133);
-    text(f(r.firstYear.cycles,1)+' cycles équivalents/an, soit '+f(r.firstYear.cycles/365,2)+' par jour.\nStockage : '+kwh(r.firstYear.totals.charge)+' envoyés, '+kwh(r.firstYear.totals.battery)+' restitués, '+kwh(r.firstYear.totals.losses)+' de pertes.',42,165,11,ink);
-    section('Batterie initiale, sans remplacement',250);
-    text('Baisse de capacité : '+pct(c.batteryFade)+' par an. Projection de capacité, sans garantie de fonctionnement sur toute la durée.',42,280,10,muted);
-    capacityMilestones(c.batteryLifetimeYears).forEach((year,i)=>{
-      const h=batteryHealth(c,year);
-      text((year?yearLabel(year):'Au départ')+' : '+pct(h.remaining)+' — '+kwh(h.capacity)+(c.preservation?' ; accessible : '+kwh(h.usable):''),42,330+i*35,11,ink);
-    });
-  }
+  row('Prix du kWh acheté / évolution annuelle',f(c.price,4)+' € / '+pct(c.priceGrowth),465);
+  section('Points à retenir',510);
+  text(r.notices.join('\n')||'Les économies dépendent du prix de l’électricité et de vos habitudes de consommation.',42,541,9,muted);
   const range=doc.bufferedPageRange();
   for(let i=0;i<range.count;i++){doc.switchToPage(i);text('Comme un pingouin au soleil',42,790,8,muted);text((i+1)+' / '+range.count,510,790,8,muted,43);}
   doc.end();return done;

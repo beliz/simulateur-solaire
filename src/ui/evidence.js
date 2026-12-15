@@ -34,9 +34,9 @@ export function renderEvidence(){
  <p><strong id="direct-guide" aria-live="polite"></strong></p>
  <p>Plus vous consommez pendant les heures de soleil, plus cette part augmente. Essayez de programmer le chauffe-eau ou le lave-linge à ces heures.</p>
  <div class="table-wrap"><table><caption>Exemples d’autoconsommation directe</caption>
- <thead><tr><th>Consommation annuelle</th><th>Production maximum théorique</th><th>Part des besoins</th><th>Part de la production utilisée en direct</th></tr></thead>
- <tbody><tr><th>6 000 kWh</th><td>6 000 kWh</td><td>2 000 kWh</td><td>Un tiers</td><td>60 à 90 %</td></tr>
- <tr><th>6 000 kWh</th><td>6 000 kWh</td><td>3 000 kWh</td><td>La moitié</td><td>40 à 60 %</td></tr>
+ <thead><tr><th>Consommation du foyer</th><th>Production théorique des panneaux</th><th>Part des besoins</th><th>Autoconsommation réaliste</th></tr></thead>
+ <tbody><tr><th>6 000 kWh</th><td>2 000 kWh</td><td>Un tiers</td><td>60 à 90 %</td></tr>
+ <tr><th>6 000 kWh</th><td>3 000 kWh</td><td>La moitié</td><td>40 à 60 %</td></tr>
  <tr><th>6 000 kWh</th><td>6 000 kWh</td><td>La totalité</td><td>20 à 40 %</td></tr></tbody></table></div>
  <p>Ces fourchettes viennent de simulations sur 144 foyers allemands.</p>
  <p>${link('jrc')} · ${link('ademe')}</p>`;

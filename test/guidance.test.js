@@ -19,7 +19,7 @@ test('Les anciens scénarios conservent les montants et migrent vers la durée a
  globalThis.localStorage={getItem:()=>JSON.stringify(saved)};
  try{
   const c=loadState();
-  assert.equal(c.replacementMode,'duration');assert.equal(c.replacementCost,675);
+  assert.equal(c.replacementMode,undefined);assert.equal(c.replacementCost,undefined);
   assert.equal(simulate(c).studyYears,15);
   saved.studyYears=10;assert.equal(simulate(loadState()).studyYears,10);
  }finally{globalThis.localStorage=old;}
@@ -41,5 +41,5 @@ test('Le franchissement de 70 % ne met pas hors service le stockage et ne factur
  assert.equal(months,170);
  assert.ok(r.years[15].effectiveCapacity<c.capacity*.7);
  assert.ok(r.years[15].totals.battery>0);
- assert.equal(r.rows[16].replacement,0);
+ assert.equal(r.rows[16].netCombined,r.rows[16].solarSaving+r.rows[16].batterySaving);
 });

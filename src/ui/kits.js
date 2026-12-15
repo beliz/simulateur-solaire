@@ -1,24 +1,15 @@
-import {fmt,euro} from './format.js';
+import {CATALOG,productLink} from '../data/catalog.js';
+import {installation} from '../domain/report.js';
+import {photos} from '../data/photos.js';
 
-function kitSummary(product){
- const count=product.location?.panelCount||0;
- const batteries=product.batteryCount||0;
- const total=product.capacity??batteries*product.nominalUnitKWh;
+function kitSummary(rows){
  const summary=document.createElement('dl');
- const included=product.inverterIncluded??(product.inverterType!=='standalone');
- const rows=[
-  ['Panneaux',count?count+' × '+fmt(product.location.panelWatts)+' Wc · '+fmt(count*product.location.panelWatts)+' Wc au total':'Aucun'],
-  ['Stockage',batteries?batteries+' batterie'+(batteries>1?'s':'')+' · '+fmt(total,3)+' kWh au total':'Aucune batterie'],
-  ['Onduleur solaire',included?'Inclus':'Non inclus'],
-  ['Prix du kit',Number.isFinite(product.price)?euro(product.price):'À vérifier chez le fabricant']
- ];
  for(const [label,value] of rows){
   const dt=document.createElement('dt'),dd=document.createElement('dd');
   dt.textContent=label;dd.textContent=value;summary.append(dt,dd);
  }
  return summary;
 }
-import {CATALOG,productLink} from '../data/catalog.js';
 export const kitLabel=p=>p.id==='custom'?p.label:(p.brand||'Autre marque')+' '+(p.model||p.label)+' · '+(p.location?.panelCount?p.location.panelCount+' × '+p.location.panelWatts+' Wc':'sans panneaux')+' · '+(p.capacity??p.nominalUnitKWh*p.batteryCount).toLocaleString('fr-FR',{maximumFractionDigits:2})+' kWh ('+(Number.isFinite(p.price)?p.price.toLocaleString('fr-FR')+' €':'prix à renseigner')+')';
 export function groupKits(catalog=CATALOG){
  const groups=new Map();
@@ -45,13 +36,22 @@ export function setupKits(root,onSelect){
     select.addEventListener('change',()=>onSelect(select.value));card.className='kit-card';
     host.append(caption,select,card);cards.push({select,card});
   }
-  return {sync(id){
-    const p=CATALOG.find(p=>p.id===id)||CATALOG[0];
+  cards.push({card:document.getElementById('result-kit')});
+  return {sync(state){
+    const {product:p,rows}=installation(state);
+    const key=JSON.stringify([p.id,rows]);
+
     for(const {select,card} of cards){
-      select.value=p.id;if(card.dataset.id===p.id)continue;card.dataset.id=p.id;card.replaceChildren();
-      if(p.id==='custom')continue;
-      card.append(kitSummary(p));
-      if(p.image){const img=document.createElement('img');img.src=p.image;img.alt=p.label;img.loading='lazy';card.append(img);}
+      if(select)select.value=p.id;
+      if(card.dataset.summary===key)continue;
+      card.dataset.summary=key;card.replaceChildren();
+
+      const body=document.createElement('div'),heading=document.createElement('h3');
+      heading.textContent=p.label;
+      body.append(heading,kitSummary(rows));card.append(body);
+      if(p.archived)body.append('Ancienne configuration · variante indisponible chez le fabricant.');
+      const image=photos[p.id]||p.image;
+      if(image){const img=document.createElement('img');img.src=image;img.alt=p.label;img.loading='lazy';card.append(img);}
       const target=productLink(p);if(target){const link=document.createElement('a');link.href=target.url;link.target='_blank';link.rel=target.affiliated?'sponsored noopener noreferrer':'noopener noreferrer';link.className='product-link';link.textContent='Vérifier le prix de ce kit ↗';card.append(link);}
     }
   }};

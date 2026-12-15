@@ -9,7 +9,7 @@ test('Detailed prices count standalone inverter and accessories once',()=>{
  const c={...freshState(),solarCost:1200,inverterType:'standalone',inverterCost:400,batteryCost:1800,accessoriesCost:150};
  assert.equal(investment(c).total,3550);
  assert.equal(simulate(c).rows[0].combined,-3550);
- assert.equal(investment({...c,inverterType:'panels'}).total,3150);
+ assert.equal(investment({...c,inverterType:'panels'}).total,3550);
  assert.equal(investment({...c,batteryEnabled:false}).total,1750);
 });
 test('Global kit replaces every detailed component price, including zero-cost kits',()=>{

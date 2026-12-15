@@ -28,20 +28,17 @@ test('La batterie fournit la dernière année entière et les cycles ne déclenc
  assert.equal(stopped.years[10].totals.battery,0);
  assert.ok(stopped.years[10].totals.direct>0);
  const r=simulate({...c,replacementMode:'duration'});
- assert.deepEqual(r.rows.filter(row=>row.replacement).map(row=>row.year),[11,21]);
- assert.equal(r.rows[11].replacement,123);
- assert.equal(r.years[10].effectiveCapacity,c.capacity);
- near(r.years[10].cumulativeCycles,r.years[10].cycles);
- assert.deepEqual(calculateYear({...c,replacementMode:'duration'},11),r.years[10]);
- assert.deepEqual(r.rows,simulate({...c,replacementMode:'duration',batteryLifetimeCycles:100000}).rows);
+ assert.deepEqual(r.rows,stopped.rows);
+ for(const year of r.years.slice(10)){
+   assert.equal(year.effectiveCapacity,0);
+   near(year.cumulativeCycles,r.years[9].cumulativeCycles);
+   near(year.totals.grid,year.totals.consumption-year.totals.direct);
+   near(year.totals.unused,year.totals.production-year.totals.direct);
+ }
+ assert.deepEqual(calculateYear(c,11),r.years[10]);
+ assert.ok(r.rows.slice(11).every(row=>row.batterySaving===0&&row.netCombined===row.solarSaving));
 });
-test('Aucun achat en fin d’étude, après la fin des panneaux ou sans besoin de stockage',()=>{
- const c={...freshState(),replacementMode:'duration',batteryLifetimeYears:15,studyYears:30};
- assert.ok(simulate(c).rows[16].replacement>0);
- for(const patch of [{studyYears:'auto'},{panelLifetimeYears:15},{batteryEnabled:false},{batteryRate:0},{consumption:Array(12).fill(0)}])
-  assert.ok(simulate({...c,...patch}).rows.every(y=>y.replacement===0));
-});
-test('Conservation de tous les flux sur 30 ans avec fin de vie et remplacement',()=>{
+test('Conservation de tous les flux sur 30 ans après arrêt de la batterie',()=>{
   const r=simulate({...freshState(),studyYears:30,panelLifetimeYears:25,batteryLifetimeCycles:400,replacementMode:'duration'});
   for(const y of r.years)for(const m of y.months){
     near(m.production,m.direct+m.battery+m.losses+m.unused);
@@ -51,14 +48,15 @@ test('Conservation de tous les flux sur 30 ans avec fin de vie et remplacement',
 });
 test('Seuil non atteint : aucun achat et refus des durées invalides',()=>{
   const r=simulate({...freshState(),studyYears:10,replacementMode:'duration',batteryLifetimeCycles:100000});
-  assert.ok(r.rows.every(v=>v.replacement===0));
-  for(const patch of [{studyYears:15.5},{batteryLifetimeYears:0},{batteryLifetimeYears:15.5},{batteryLifetimeYears:61},{panelLifetimeYears:0},{panelLifetimeYears:2.5},{batteryLifetimeCycles:0},{replacementMode:'year'}])
+  assert.ok(r.rows.every(v=>!('replacement' in v)));
+  for(const patch of [{studyYears:15.5},{batteryLifetimeYears:0},{batteryLifetimeYears:15.5},{batteryLifetimeYears:61},{panelLifetimeYears:0},{panelLifetimeYears:2.5},{batteryLifetimeCycles:0}])
     assert.throws(()=>simulate({...freshState(),...patch}));
 });
 test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
   for(const p of CATALOG.filter(p=>p.source)){
     assert.equal(applyPreset(freshState(),p.id).batteryLifetimeCycles,p.cycles);
-    assert.equal(productLink(p).affiliated,false);
+    if(p.archived)assert.equal(productLink(p),null);
+    else assert.match(productLink(p).url,/\?variant=\d+$/);
   }
   assert.equal(productLink({affiliateUrl:'https://example.org/partner',productUrl:'https://example.org/product'}).affiliated,true);
   assert.equal(productLink({affiliateUrl:'javascript:alert(1)',productUrl:'https://example.org/product'}).affiliated,false);

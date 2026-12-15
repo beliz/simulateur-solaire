@@ -34,7 +34,7 @@ export function validateConfig(c) {
   if(typeof c.batteryEnabled !== 'boolean') throw new TypeError('Batterie invalide');
   number(c.efficiency,'Rendement',0.01,1);
   number(c.capacity,'Capacité',c.batteryEnabled ? 0.01 : 0);
-  for (const key of ['solarCost','batteryCost','price','replacementCost'])
+  for (const key of ['solarCost','batteryCost','price'])
     number(c[key],key);
   if(c.preservation!==undefined&&typeof c.preservation!=='boolean')throw new TypeError('Préservation invalide');
   if(c.preservation){number(c.socMin,'Charge minimale',0,99);number(c.socMax,'Charge maximale',1,100);if(c.socMin>=c.socMax)throw new RangeError('La charge minimale doit être inférieure à la charge maximale.');}
@@ -42,7 +42,6 @@ export function validateConfig(c) {
   number(c.inverterLoss??0,'Pertes onduleur',0,0.5);
   number(c.batteryFade,'Dégradation batterie',0,0.2);
   number(c.priceGrowth,'Évolution du tarif',-0.2,0.2);
-  if(!['none','duration'].includes(c.replacementMode??'none'))throw new RangeError('Remplacement invalide');
   if(!['auto',10,15,20,30].includes(c.studyYears??'auto')) throw new RangeError('Durée d’étude invalide');
   number(c.panelLifetimeYears??30,'Durée de vie des panneaux',1,60);
   if(!Number.isInteger(c.panelLifetimeYears??30)) throw new RangeError('Durée entière nécessaire');
@@ -54,23 +53,17 @@ export function validateConfig(c) {
 
   return c;
 }
-function newLedger(){return {used:0,startYear:1,retired:false,events:[]};}
+function newLedger(){return {used:0,retired:false,events:[]};}
 function runYear(c,year,ledger) {
   const panelActive=year<=(c.panelLifetimeYears??30);
   const pvFactor=panelActive?(1-(c.panelFade??0))**(year-1)*(c.productionMode==='pvgis'?1-(c.inverterLoss??0):1):0;
-  let cycles=0,replacements=0;
-  // The initial battery provides N full years. Only buy a replacement if
-  // there is a use for storage in the next year of the projection.
-  if(c.batteryEnabled && year-ledger.startYear>=(c.batteryLifetimeYears??DEFAULT_BATTERY_YEARS)){
-    if(!ledger.retired)ledger.events.push({year,month:1});
+  let cycles=0;
+  if(c.batteryEnabled && !ledger.retired && year>(c.batteryLifetimeYears??DEFAULT_BATTERY_YEARS)){
     ledger.retired=true;
-    if(c.replacementMode==='duration' && c.batteryRate>0 && c.directRate<1 &&
-       c.production.some((p,i)=>p*pvFactor>0 && c.consumption[i]>p*pvFactor*c.directRate)){
-      ledger.used=0;ledger.startYear=year;ledger.retired=false;replacements=1;
-    }
+    ledger.events.push({year,month:1});
   }
   const active=c.batteryEnabled&&!ledger.retired;
-  const batteryFactor=active?(1-c.batteryFade)**(year-ledger.startYear):0;
+  const batteryFactor=active?(1-c.batteryFade)**(year-1):0;
   const capacity=c.capacity*batteryFactor;
   const months=c.production.map((base,i)=>{
     const production=base*pvFactor,consumption=c.consumption[i];
@@ -86,7 +79,7 @@ function runYear(c,year,ledger) {
   const useful=totals.direct+totals.battery;
   return {months,totals,useful,directRate:totals.production?totals.direct/totals.production:0,
     batteryRate:totals.production?totals.battery/totals.production:0,autonomy:totals.consumption?useful/totals.consumption:0,
-    cycles,replacements,cumulativeCycles:ledger.used,effectiveCapacity:capacity*(c.preservation?(c.socMax-c.socMin)/100:1),panelActive,batteryRetired:ledger.retired};
+    cycles,cumulativeCycles:ledger.used,effectiveCapacity:capacity*(c.preservation?(c.socMax-c.socMin)/100:1),panelActive,batteryRetired:ledger.retired};
 }
 export function calculateYear(config,year=1){
   const c=validateConfig(config);number(year,'Année',1,60);
@@ -108,24 +101,21 @@ export function simulate(config) {
   const ledger=newLedger(),years=[];
   const costs=investment(c);
   const rows=[{year:0,solar:-costs.solar,combined:-costs.total,
-    incremental:-costs.battery,solarSaving:0,batterySaving:0,netSolar:0,netCombined:0,replacement:0,price:c.price}];
+    incremental:-costs.battery,solarSaving:0,batterySaving:0,netSolar:0,netCombined:0,price:c.price}];
   for(let year=1;year<=studyYears;year++) {
     const result=runYear(c,year,ledger);years.push(result);
     const price=c.price*(1+c.priceGrowth)**(year-1);
     const solarSaving=result.totals.direct*price;
     const batterySaving=result.totals.battery*price;
-    const replacement=result.replacements*c.replacementCost;
     const netSolar=solarSaving;
-    const netCombined=netSolar+batterySaving-replacement;
+    const netCombined=netSolar+batterySaving;
     const prev=rows.at(-1);
-    rows.push({year,batteryCycles:result.cycles,cumulativeCycles:result.cumulativeCycles,panelActive:result.panelActive,batteryRetired:result.batteryRetired,solarSaving,batterySaving,netSolar,netCombined,replacement,price,
+    rows.push({year,batteryCycles:result.cycles,cumulativeCycles:result.cumulativeCycles,panelActive:result.panelActive,batteryRetired:result.batteryRetired,solarSaving,batterySaving,netSolar,netCombined,price,
       solar:prev.solar+netSolar,combined:prev.combined+netCombined,
       incremental:prev.incremental+netCombined-netSolar});
   }
   const firstYear=years[0],notices=[];
-  const purchases=years.flatMap((y,i)=>y.replacements?[i+1]:[]);
-  if(purchases.length)notices.push('Batteries de remplacement achetées en année '+purchases.join(', ')+'.');
-  else if(ledger.events.length)notices.push('La batterie cesse de contribuer à partir de l’année '+ledger.events[0].year+'.');
+  if(ledger.events.length)notices.push('La batterie cesse de contribuer à partir de l’année '+ledger.events[0].year+'.');
   if((c.panelLifetimeYears??30)<studyYears)notices.push('La production cesse après '+c.panelLifetimeYears+' ans, selon la durée de vie choisie. Aucun remplacement de panneaux n’est financé.');
   if(firstYear.directRate+0.0001<c.directRate) notices.push('Le taux direct est plafonné par la consommation de certains mois.');
   if(c.batteryEnabled && firstYear.totals.charge/(firstYear.totals.production||1)+0.0001<c.batteryRate)

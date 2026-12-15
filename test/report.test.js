@@ -25,8 +25,9 @@ test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
   for(const batteryEnabled of [true,false])for(const studyYears of [10,15,20,30]){
     const pdf=await generateReport({...freshState(),productionMode:'manual',batteryEnabled,studyYears});
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-    assert.match(pdf.toString('latin1'),new RegExp('/Count '+(6+(batteryEnabled?1:0)+Math.ceil((studyYears+1)/11))+'\\b'));
+    assert.match(pdf.toString('latin1'),new RegExp('/Count '+(4+(batteryEnabled?1:0)+Math.ceil((studyYears+1)/11))+'\\b'));
     assert.match(pdf.toString('latin1'),/FontFile2/);
+    assert.match(pdf.toString('latin1'),/Subtype \/Image/);
     assert.ok(pdf.length>15000);
   }
 });
@@ -43,4 +44,21 @@ test('Le PDF accepte le kit global sans répartition artificielle du prix',async
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
   assert.equal(simulate(c).costs.total,3150);
  }
+});
+
+test('Le budget de la carte et du bilan reste identique pour tout type d’onduleur',async()=>{
+ const {installation,storageExplanation}=await import('../src/domain/report.js');
+ const c={...freshState(),solarCost:3000,accessoriesCost:300,inverterCost:800,batteryCost:400};
+ const price=c=>installation(c).rows.at(-1)[1].replace(/\s/g,'');
+ assert.equal(price(c),'3000€(panneaux)+300€(supports)+800€(onduleur)+400€(stockage)=4500€');
+ const kit=applyPreset({...c,accessoriesCost:600},'ecoflow-5000-8');
+ assert.equal(price(kit),'2899€(kit)+600€(supports)=3499€');
+ for(const inverterType of ['battery','panels','standalone']){
+   const mixed={...kit,inverterType,kitIncludes:{...kit.kitIncludes,inverter:false}};
+   assert.ok(price(mixed).endsWith('=4299€'));
+   assert.equal(simulate(mixed).rows[0].combined,-4299);
+ }
+ const scenario={...c,productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(150)};
+ const year=simulate(scenario).firstYear;
+ assert.match(storageExplanation(scenario,year),/40 %.*480 kWh.*85 %.*408 kWh.*34 %/);
 });

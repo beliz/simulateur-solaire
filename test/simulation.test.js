@@ -45,7 +45,7 @@ test('Amortissement et gain incrémental sans anciens frais d’entretien',()=>{
     maintenance:100,batteryMaintenance:10,replacementYear:2,replacementCost:150};
   const r=simulate(c);
   near(r.rows[1].solar,300);near(r.payback.solar,0.5);
-  near(r.rows[2].replacement,0);
+  assert.equal(r.rows[2].replacement,undefined);
   for(const row of r.rows) near(row.incremental,row.combined-row.solar);
   near(r.rows[1].batterySaving,360*c.efficiency);
 });
@@ -55,7 +55,7 @@ test('Sans remplacement le vieillissement continue malgré une ancienne année e
   near(calculateYear(c,3).effectiveCapacity,4.05);
 });
 test('Les données invalides sont refusées',()=>{
-  for(const patch of [{price:NaN},{capacity:0},{efficiency:0},{production:[1]},{directRate:1.1},{replacementMode:'year'}])
+  for(const patch of [{price:NaN},{capacity:0},{efficiency:0},{production:[1]},{directRate:1.1}])
     assert.throws(()=>simulate({...freshState(),...patch}));
 });
 test('Paramètres PVGIS bornés et explicites',()=>{

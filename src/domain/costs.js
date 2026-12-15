@@ -15,14 +15,18 @@ export function investment(c) {
   }
   const included=mode==='kit'?(c.kitIncludes??{panels:true,inverter:true,battery:true,accessories:false}):{};
   const accessories=included.accessories?0:amount('accessoriesCost');
-  if(mode==='kit'){
-    const extraPanels=included.panels?0:amount('solarCost');
-    const extraInverter=included.inverter||inverterType!=='standalone'?0:amount('inverterCost');
-    const extraBattery=included.battery||!c.batteryEnabled?0:amount('batteryCost');
-    const total=amount('kitCost')+extraPanels+extraInverter+extraBattery+accessories;
-    return {mode,total,solar:total,battery:0,accessories,canCompare:false};
+  const items=[];
+  function add(label,key){
+    const value=amount(key);
+    items.push({label,value});
+    return value;
   }
-  const solar=amount('solarCost')+(inverterType==='standalone'?amount('inverterCost'):0)+accessories;
-  const battery=c.batteryEnabled?amount('batteryCost'):0;
-  return {mode,total:solar+battery,solar,battery,accessories,canCompare:true};
+  if(mode==='kit')add('Kit','kitCost');
+  if(!included.panels)add('Panneaux','solarCost');
+  if(accessories)add('Supports','accessoriesCost');
+  if(!included.inverter)add('Onduleur','inverterCost');
+  const storage=c.batteryEnabled&&!included.battery?add('Stockage','batteryCost'):0;
+  const total=items.reduce((sum,item)=>sum+item.value,0);
+  const battery=mode==='kit'?0:storage;
+  return {mode,total,solar:total-battery,battery,accessories,canCompare:mode!=='kit',items};
 }

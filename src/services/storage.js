@@ -8,7 +8,7 @@ export function loadState() {
     if(!saved || saved.version!==SCHEMA_VERSION) return freshState();
     const state={...freshState(),...saved,location:{...freshState().location,...saved.location}};
     if(saved.batteryLifetimeYears===undefined && saved.studyYears===30)state.studyYears='auto';
-    if(saved.replacementMode==='cycles')state.replacementMode='duration';
+    delete state.replacementMode;delete state.replacementCost;
     if(saved.lossModelVersion!==2){state.productionSource=null;state.productionHistory=[];}
     if(saved.selfUseRateVersion!==2)state.batteryRate=Math.min(1-state.directRate,state.batteryRate/state.efficiency);
     state.selfUseRateVersion=2;

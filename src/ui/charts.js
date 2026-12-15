@@ -47,7 +47,7 @@ export function financeChart(rows) {
   for(const row of rows){
     const x=L+step*row.year;
     const label='Année '+row.year+' · Bilan net '+euro(row.combined)+' · Tarif '+fmt(row.price,4)+' €/kWh';
-    svg+='<g class="year-hit" tabindex="0" aria-label="'+label+'"><circle cx="'+x+'" cy="'+y(row.combined)+'" r="3" fill="#19766b"/><rect x="'+Math.max(L,x-step/2)+'" y="'+T+'" width="'+(row.year===0||row.year===horizon?step/2:step)+'" height="'+(H-T-B)+'" fill="transparent" pointer-events="all"/></g>';
+    svg+='<g class="year-hit" tabindex="0" aria-label="'+label+'"><line x1="'+x+'" x2="'+x+'" y1="'+T+'" y2="'+(H-B)+'"/><circle cx="'+x+'" cy="'+y(row.combined)+'" r="3" fill="#19766b"/><rect x="'+Math.max(L,x-step/2)+'" y="'+T+'" width="'+(row.year===0||row.year===horizon?step/2:step)+'" height="'+(H-T-B)+'" fill="transparent" pointer-events="all"/></g>';
   }
   return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Bilan financier cumulé sur la durée choisie. Le franchissement de zéro représente le premier amortissement.">'+svg+'</svg>';
 }

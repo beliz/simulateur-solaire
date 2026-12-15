@@ -6,7 +6,7 @@ Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utili
 
 Modifiez [src/data/defaults.js](src/data/defaults.js) pour les nouveaux projets. Les scénarios déjà enregistrés dans le navigateur gardent leurs valeurs jusqu’à réinitialisation. PVGIS est sélectionné par défaut. La carte démarre à Joze sans sélectionner de commune. Prix initial de 0,2001 €/kWh TTC (Tarif Bleu Base 6 kVA au 1er août 2026), hausse annuelle hypothétique de 3 %, durée d’étude automatique.
 
-En mode automatique, l’étude couvre la durée retenue pour la batterie (15 années complètes par défaut), ou 30 ans sans batterie. Les anciens scénarios de 30 ans adoptent ce mode. Les études de 10 et 20 ans gardent leur durée. L’ancienne option de remplacement par cycles devient un remplacement selon la durée, au même prix.
+En mode automatique, l’étude couvre la durée retenue pour la batterie (15 années complètes par défaut), ou 30 ans sans batterie. Les anciens scénarios de 30 ans adoptent ce mode. Les études de 10 et 20 ans gardent leur durée.
 
 ## Démarrer
 
@@ -36,7 +36,7 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Batterie facultative : capacité utilisable, rendement aller-retour, coût, vieillissement simplifié.
 - Conservation des flux mensuels, surplus non rémunéré, plafonnement par les besoins.
 - Bilan cumulé de l’installation complète et estimation du délai d’amortissement.
-- Projection automatique ou manuelle sur 10, 15, 20 ou 30 ans, avec vieillissement et remplacement facultatif.
+- Projection automatique ou manuelle sur 10, 15, 20 ou 30 ans, avec vieillissement et arrêt du stockage à la durée retenue.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
 - Kits EcoFlow STREAM par marque, prix et capacité annoncée, avec configuration libre.
 - Tests du domaine et validation des paramètres PVGIS.
@@ -107,7 +107,7 @@ Ne pas utiliser cette URL d’illustration : coller votre véritable lien. Une v
 
 ## Durées et sources
 
-Les cycles restent indicatifs. À la fin de la durée choisie, la batterie cesse de fournir de l’énergie. Si le renouvellement est activé, chaque nouvelle batterie est facturée la première année où elle sert. Les panneaux continuent à produire jusqu’à la fin de leur propre durée de fonctionnement.
+Les cycles restent indicatifs. À la fin de la durée choisie, la batterie cesse de fournir de l’énergie. Les panneaux continuent à produire jusqu’à la fin de leur propre durée de fonctionnement.
 
 Sources et limites de leurs chiffres : [docs/SOURCES.md](docs/SOURCES.md). Les références réutilisables sont dans `src/data/evidence.js`, leur présentation dans `src/ui/evidence.js`.
 
@@ -129,13 +129,13 @@ La projection reste fondée sur le prix saisi : année 1 = prix actuel, année n
 
 ## Résultats et recherche de communes
 
-Le dernier onglet « Ma Simulation » contient le bouton de calcul, le résumé sans phrase supplémentaire ni nombre de batteries, les résultats et les exports. L’investissement initial total inclut le coût solaire et, si activée, la batterie ; les remplacements futurs restent séparés. Le PDF inclut également cet investissement. Toute modification pertinente invalide les anciens résultats.
+Le dernier onglet affiche la configuration, les résultats et les exports. Les cartes et le PDF partagent les mêmes données et le même détail du prix.
 
 L’historique est divisé à partir de 1996 en intervalles de cinq ans. Variation cumulée = (indice final / indice initial − 1) × 100. Le dernier intervalle 2021–2025 n’a que quatre ans et est identifié comme tel ; aucune année manquante n’est inventée.
 
 Recherche de ville ou code postal sur demande avec l’API officielle `geo.api.gouv.fr/communes`, limitée à huit suggestions, avec département et codes postaux. Aucune géolocalisation automatique. Le centre de commune sélectionné met à jour simultanément les deux coordonnées et recentre la carte ; l’emplacement précis doit être ajusté. Les requêtes échouées n’effacent pas les coordonnées. Une nouvelle saisie annule les résultats en attente. L’API reçoit le texte recherché et l’adresse IP ; service distinct de PVGIS. Documentation : https://geo.api.gouv.fr/decoupage-administratif/communes
 
-Les prévisions publiques RTE (2035 et 2050–2060) et CRE (réseaux jusqu’en 2040) sont accessibles depuis l’onglet énergie. Leurs périmètres ne sont pas un tarif résidentiel TTC garanti : elles ne préremplissent pas une hausse annuelle du prix du kWh.
+L’onglet énergie cite les estimations de la CRE sur le réseau. La hausse annuelle du prix du kWh reste une hypothèse modifiable.
 
 ## Surcharge PVGIS
 
@@ -146,18 +146,18 @@ Les limites internes sont par processus ; un déploiement multi-instance doit mu
 PVGIS public n’annonce pas de formule payante à quota augmenté ni de SLA commercial. Pour un besoin spécifique, contacter l’équipe JRC-PVGIS@ec.europa.eu, sans présumer d’une dérogation. Documentation : https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/using-pvgis-5/api-non-interactive-service_en
 
 
-### Repères et renouvellement
+### Repères de simulation
 
-Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Aucun entretien annuel ; batterie renouvelable selon la durée de fonctionnement documentée dans `docs/MODEL.md`. Les repères sont accessibles par les boutons « Aidez-moi » à côté des champs.
+Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. La durée de fonctionnement de la batterie est documentée dans `docs/MODEL.md`. Les repères sont accessibles par les boutons « Aidez-moi » à côté des champs.
 
 
 ### Prix des équipements et du kit
 
-Les onglets panneaux, onduleur et batterie partagent un mode de prix et un montant de kit. En mode détaillé, le total additionne panneaux, onduleur autonome, batterie activée et supports/accessoires. Un onduleur intégré est déjà inclus dans le prix de son équipement.
+Les onglets panneaux, onduleur et batterie partagent le montant du kit. Chaque équipement hors kit est ajouté une fois. Si le prix des micro-onduleurs est déjà compris dans celui des panneaux, laissez le coût séparé à zéro.
 
 Le prix global est compté une seule fois. Les équipements hors kit sont ajoutés selon les cases cochées dans les trois onglets.
 
-L’aide propose 10, 15 ou 20 ans de fonctionnement. La durée peut être saisie librement en années entières entre 1 et 60. Une durée de 15 ans inclut toute l’année 15. Le premier renouvellement éventuel est facturé au plus tôt en année 16.
+L’aide propose 10, 15 ou 20 ans de fonctionnement. La durée peut être saisie librement en années entières entre 1 et 60. Une durée de 15 ans inclut toute l’année 15. Dès l’année 16, seuls les panneaux réduisent encore la facture.
 
 ## Tableau de bord et cache (décembre 2026)
 
@@ -180,6 +180,6 @@ Les pertes de câbles, salissures et ombrages locaux ne sont pas quantifiées s�
 
 Les taux choisis séparent désormais consommation directe et énergie envoyée à la batterie, sans déduire les pertes sur le curseur. Les résultats et exports présentent les kWh restitués après rendement. Le scénario de départ est 30 % directs + 40 % vers le stockage ; les anciens réglages sont migrés pour conserver leur bilan.
 
-Les aides s’appuient sur le JRC et HTW Berlin. Le bilan présente la capacité restante et les cycles cumulés de la première batterie à la fin de la durée choisie.
+Les aides s’appuient sur le JRC et HTW Berlin. Le bilan présente la capacité restante et les cycles cumulés de la batterie à la fin de la durée choisie.
 
 Les listes de kits utilisent des groupes par `brand` dans `src/data/products.js`. Une nouvelle marque crée automatiquement son groupe dans les trois onglets. Configuration libre reste en tête.

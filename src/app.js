@@ -13,7 +13,7 @@ import {setupCitySearch} from './ui/city-search.js';
 import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
 import {setupTabs} from './ui/tabs.js';
-import {reportSummary} from './domain/report.js';
+import {reportSummary,storageExplanation,outcome} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
 import {freshState} from './data/defaults.js';
 import {applyPreset} from './data/catalog.js';
@@ -27,7 +27,7 @@ renderEvidence();
 const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
 const tabs=setupTabs();
-const numericFields=['panelLifetimeYears','batteryLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost','replacementCost'];
+const numericFields=['panelLifetimeYears','batteryLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost'];
 const percentFields=['directRate','batteryRate','efficiency','batteryFade','priceGrowth','panelFade','inverterLoss'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts'];
 const form=$('project-form');
@@ -60,14 +60,13 @@ const formatNumbers=setupNumericInputs(form);
 const refreshPreviews=setupInputPreviews();
 trackUsage('visit');
 function fillInputs() {
-  kits.sync(state.catalogId||'custom');$('preservation').checked=state.preservation===true;
+  $('preservation').checked=state.preservation===true;
   document.querySelectorAll('[name="inverterType"]').forEach(input=>input.checked=input.value===(state.inverterType??'panels'));
   pricing.sync(state.kitCost===null?'':state.kitCost??0,state.pricingMode??'detailed',state.kitIncludes);
   $('studyYears').value=state.studyYears;
   state.batteryCount ||= 1;
   $('annual').value=state.annual;
   $('profile').value=state.profile;
-  $('replacementMode').value=state.replacementMode;
   $('consumption-mode').value=state.consumptionMode;
   $('production-mode').value=state.productionMode;
   $('batteryEnabled').checked=state.batteryEnabled;
@@ -97,23 +96,19 @@ function updateVisibility() {
   $('soc-fields').hidden=!$('preservation').checked;
   $('socMax').setCustomValidity(enabled&&$('preservation').checked&&$('socMin').valueAsNumber>=$('socMax').valueAsNumber?'La charge maximale doit dépasser la charge minimale.':'');
   for(const key of ['socMin','socMax'])$(key).disabled=!enabled||!$('preservation').checked;
-  for(const key of ['batteryLifetimeYears','batteryLifetimeCycles','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
-  $('replacementCost').disabled=!enabled||$('replacementMode').value!=='duration';
-  $('replacement-cost-fields').hidden=$('replacementCost').disabled;
+  for(const key of ['batteryLifetimeYears','batteryLifetimeCycles','batteryRate','capacity','efficiency','batteryCost','batteryFade']) $(key).disabled=!enabled;
   syncBudgetVisibility(form,state.pricingMode,state.kitIncludes);
   const included=includedComponents(state);
   $('solarCost').disabled=!!included.panels;
   $('accessoriesCost').disabled=!!included.accessories;
   $('batteryCost').disabled=!!included.battery||!enabled;
-  $('inverterCost').disabled=!!included.inverter||document.querySelector('[name="inverterType"]:checked').value!=='standalone';
-  document.querySelector('#inverterCost').closest('[data-budget-fields]').hidden=!!included.inverter||document.querySelector('[name="inverterType"]:checked').value!=='standalone';
+  $('inverterCost').disabled=!!included.inverter;
   $('kit-battery').disabled=!enabled||!included.battery;
 }
 function readInputs() {
   state.preservation=$('preservation').checked;state.degradation=0;state.location.loss=0;
   state.inverterType=document.querySelector('[name="inverterType"]:checked').value;
   state.annual=$('annual').valueAsNumber;
-  state.replacementMode=$('replacementMode').value;
   state.profile=$('profile').value;
   state.consumptionMode=$('consumption-mode').value;
   state.productionMode=$('production-mode').value;
@@ -140,19 +135,18 @@ function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
   const summary=reportSummary(state,result),horizon=r.studyYears,costs=investment(state);
   $('finance-title').textContent='Rentabilité sur '+yearLabel(horizon);$('horizon-unit').textContent=yearLabel(horizon);
-  const life=r.firstBattery;
   $('studyYears').querySelector('[value="auto"]').textContent='Auto · '+yearLabel(automaticYears(state));
   const productionSource=state.productionMode==='pvgis'?state.productionSource:null,pvgisAnnual=productionSource?.provider==='PVGIS 5.3'?energy(sum(productionSource.monthly)*(1-state.inverterLoss))+' / an':null;
-  $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Max : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>';
+  $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Max : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · restitué par la batterie '+percent(a.batteryRate)+'</small></div>';
   $('battery-health').hidden=!withBattery;$('battery-health').innerHTML=batteryHealthCard(state,r);
   const gross=(t.direct+t.battery)*state.price;
   const net=last.combined;
-  $('outcome').textContent=(state.productionMode==='manual'&&!state.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+euro(costs.total)+' et économisez environ '+euro(gross)+' d’électricité la première année. Au bout de '+yearLabel(horizon)+', '+(net>=0?'votre gain net estimé atteint '+euro(net):'il vous reste '+euro(-net)+' à amortir')+'.';
-  $('metrics').innerHTML=metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
+  $('outcome').textContent=outcome(state,r);
+  $('metrics').innerHTML=metric('Investissement total',euro(costs.total),'Installation tout inclus')+
     metric('Économies d’électricité / an',euro(gross),'Première année')+
     metric('Bilan net à '+yearLabel(horizon),euro(net),'Achat et frais inclus',net>=0);
-  $('secondary-metrics').innerHTML=(withBattery?metric('Durée de fonctionnement retenue',yearLabel(life.elapsedYears),'Capacité estimée à cette échéance · '+fmt(life.capacity,2)+' kWh sur '+fmt(state.capacity,2)+' kWh au départ',true):'')+
-    metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile');
+  $('storage-explanation').textContent=storageExplanation(state,a);
+  $('storage-explanation').hidden=!$('storage-explanation').textContent;
   $('monthly-chart').innerHTML=monthlyChart(a.months);
   $('finance-chart').innerHTML=financeChart(r.rows);
   const detail=$('finance-detail');
@@ -171,8 +165,8 @@ function renderResults() {
   $('monthly-table').innerHTML='<caption>Bilan énergétique de la première année · kWh</caption><thead><tr><th scope="col">Mois</th>'+['Consommation','Production','Direct','Via batterie','Charge batterie','Pertes','Surplus','Réseau public'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
     a.months.map((m,i)=>'<tr><th scope="row">'+MONTHS[i]+'</th>'+['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>'<td>'+fmt(m[k],1)+'</td>').join('')+'</tr>').join('')+
     '<tr><th scope="row">Total</th>'+['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>'<td>'+fmt(t[k],1)+'</td>').join('')+'</tr></tbody>';
-  $('finance-table').innerHTML='<caption>Bilan financier · €</caption><thead><tr><th>Année</th><th>Économies</th><th>Remplacement</th><th>Bilan cumulé</th></tr></thead><tbody>'+
-    r.rows.map(row=>'<tr><th>'+row.year+'</th><td>'+fmt(row.solarSaving+row.batterySaving,1)+'</td><td>'+fmt(row.replacement,1)+'</td><td>'+fmt(row.combined,1)+'</td></tr>').join('')+'</tbody>';
+  $('finance-table').innerHTML='<caption>Bilan financier · €</caption><thead><tr><th>Année</th><th>Économies</th><th>Bilan cumulé</th></tr></thead><tbody>'+
+    r.rows.map(row=>'<tr><th>'+row.year+'</th><td>'+fmt(row.solarSaving+row.batterySaving,1)+'</td><td>'+fmt(row.combined,1)+'</td></tr>').join('')+'</tbody>';
   const source=state.productionSource?.provider==='Sans panneaux'?'Sans panneaux':state.productionMode==='pvgis'?'PVGIS 5.3, relevé le '+new Date(state.productionSource.retrievedAt).toLocaleDateString('fr-FR'):
     state.manualEdited?'Production mensuelle saisie manuellement':'Production illustrative : remplacez les valeurs avant toute décision';
   const lines=[
@@ -181,7 +175,7 @@ function renderResults() {
     'Prix du kWh · '+fmt(state.price,4)+' €   /   Évolution annuelle · '+percent(state.priceGrowth),
     'Durée de l’étude · '+yearLabel(horizon)+'   /   Durée des panneaux · '+state.panelLifetimeYears+' ans',
     'Baisse annuelle de production · '+percent(state.panelFade)+(state.productionMode==='pvgis'?'   /   Pertes de l’onduleur · '+percent(state.inverterLoss):''),
-    ...(withBattery?['Batterie · '+fmt(state.batteryLifetimeCycles)+' cycles   /   Rendement · '+percent(state.efficiency),'Baisse annuelle de capacité · '+percent(state.batteryFade)+'   /   Remplacement · '+(state.replacementMode==='duration'?'après '+yearLabel(state.batteryLifetimeYears):'aucun')]:[]),
+    ...(withBattery?['Batterie · '+fmt(state.batteryLifetimeCycles)+' cycles   /   Rendement · '+percent(state.efficiency),'Baisse annuelle de capacité · '+percent(state.batteryFade)]:[]),
     ...r.notices
   ];
   $('assumptions').replaceChildren(...lines.map(line=>{const p=document.createElement('p');p.textContent=line;return p;}));
@@ -191,6 +185,9 @@ function refresh(calculate=false) {
   $('direct-guide').textContent='';
   $('storage-guide').textContent='';
   formatNumbers();
+  if(!$('batteryEnabled').checked&&document.querySelector('[name="inverterType"]:checked').value==='battery'){
+    document.querySelector('[name="inverterType"][value="panels"]').checked=true;
+  }
   updateVisibility();
   for(const button of form.querySelectorAll('[data-duration]')){
     button.setAttribute('aria-pressed',String(Number(button.dataset.duration)===$('batteryLifetimeYears').valueAsNumber));
@@ -198,14 +195,22 @@ function refresh(calculate=false) {
   refreshPreviews();
   try {
     const invalid=[...form.querySelectorAll('input,select')].find(el=>!el.disabled&&!el.checkValidity());
+    // Le récapitulatif reste visible pendant la saisie, même si un autre champ est incomplet.
+    const preview={...state,location:{...state.location},batteryEnabled:$('batteryEnabled').checked,
+      inverterType:document.querySelector('[name="inverterType"]:checked').value};
+    for(const key of ['panelCount','panelWatts'])preview.location[key]=$(key).valueAsNumber||0;
+    for(const key of ['capacity','inverterCost','batteryCost','solarCost','accessoriesCost']){
+      preview[key]=Math.max(0,$(key).valueAsNumber||0);
+    }
+    kits.sync(preview);
     if(invalid) return unavailable('Vérifiez le champ « '+(invalid.labels?.[0]?.textContent||invalid.id)+' » : une valeur valide est nécessaire.');
     readInputs();
     locationMap?.sync(state.location);
     if(state.consumptionMode==='annual') state.baseConsumption.forEach((v,i)=>$('cons-'+i).valueAsNumber=Number(v.toFixed(2)));
     else {state.annual=sum(state.baseConsumption);$('annual').value=Math.round(state.annual);}
-    const maxRate=Math.max(0,1-state.directRate);
-    $('batteryRate').max=(maxRate*100).toFixed(6);
-    if(state.batteryRate>maxRate) {state.batteryRate=maxRate;$('batteryRate').value=maxRate*100;}
+    const maxRate=(100-Math.round(state.directRate*100))/100;
+    $('batteryRate').max=Math.round(maxRate*100);
+    if(state.batteryRate>maxRate) {state.batteryRate=maxRate;$('batteryRate').value=Math.round(maxRate*100);}
     $('directRate-value').textContent=percent(state.directRate);
     $('batteryRate-value').textContent=percent(state.batteryRate);
     $('battery-max').textContent=percent(maxRate)+' maximum';
@@ -218,7 +223,6 @@ function refresh(calculate=false) {
     updateGuides(state);
     $('panel-preview').innerHTML=panelPreview(state.location.tilt,state.location.azimuth);
     $('soc-summary').textContent='Capacité accessible : '+fmt(state.capacity*(state.preservation?(state.socMax-state.socMin)/100:1),2)+' kWh sur '+fmt(state.capacity,2)+' kWh.';
-    kits.sync(state.catalogId);
     renderProduction(state);
     $('save-state').textContent=saveState(state)?'':'Sauvegarde locale indisponible';
     if(state.productionMode==='pvgis' && (!state.productionSource || state.productionSource.key!==locationKey(pvgisLocation(state)))) {
@@ -252,7 +256,8 @@ form.addEventListener('input',event=>{
     state.productionSource.monthly.forEach((v,i)=>$('prod-'+i).valueAsNumber=v*(1-state.inverterLoss));state.productionSource=null;
   }
   if(event.target.id.startsWith('prod-')) state.manualEdited=true;
-  if(['panelCount','panelWatts','capacity'].includes(event.target.id)){state.catalogId='custom';kits.sync('custom');}
+  if(event.target.name==='inverterType'&&event.target.value==='battery')$('batteryEnabled').checked=true;
+  if(['panelCount','panelWatts','capacity'].includes(event.target.id)){state.catalogId='custom';}
   refresh();
 });
 form.addEventListener('change',event=>{
@@ -270,7 +275,7 @@ async function updateProduction(){
   requestController?.abort();requestController=new AbortController();
   const location=pvgisLocation(state),requestedKey=locationKey(location);
   $('fetch-pvgis').disabled=true;$('fetch-pvgis').textContent='Calcul en cours…';
-  $('production-status').textContent='Interrogation de PVGIS… En cas de surcharge, quelques nouvelles tentatives sont automatiques.';
+  $('production-status').textContent='';
   try {
     const data=await fetchProduction(location,requestController.signal);
     if(locationKey(pvgisLocation(state))!==requestedKey || state.productionMode!=='pvgis') {
@@ -279,7 +284,7 @@ async function updateProduction(){
     state.production=data.monthly;state.productionSource=data;state.manualEdited=true;
     state.productionHistory=recordProduction(state.productionHistory,data,state.city,location);
     data.monthly.forEach((v,i)=>$('prod-'+i).value=Number(v.toFixed(2)));
-    $('production-status').textContent='PVGIS : '+energy(sum(data.monthly))+'/an.';
+    $('production-status').textContent='';
     refresh();return true;
   } catch(error) {
     if(error.name!=='AbortError') $('production-status').textContent=error.message;
@@ -299,13 +304,13 @@ $('export').addEventListener('click',()=>{
     ['Durée d’étude (ans)',result.studyYears],
     ...(result.firstBattery?[
       ['Durée de fonctionnement batterie (ans)',result.firstBattery.elapsedYears],
-      ['Capacité finale de la première batterie (kWh)',result.firstBattery.capacity.toFixed(2).replace('.',',')],
+      ['Capacité finale de la batterie (kWh)',result.firstBattery.capacity.toFixed(2).replace('.',',')],
       ['Cycles estimés sur cette durée',Math.round(result.firstBattery.cycles)],['Cycles constructeur',state.batteryLifetimeCycles]]:[]),
     ['Mode de prix',state.pricingMode],['Investissement total EUR',investment(state).total],['Capacité accessible kWh',result.firstYear.effectiveCapacity],['Préservation batterie',state.preservation?state.socMin+'–'+state.socMax+' %':'désactivée'],['Rendement batterie',state.efficiency],['Prix kWh EUR',state.price],
     ['Mois','Consommation kWh','Production kWh','Direct kWh','Batterie utile kWh','Charge kWh','Pertes kWh','Surplus kWh','Réseau kWh'],
     ...result.firstYear.months.map((m,i)=>[MONTHS[i],...['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>m[k].toFixed(2).replace('.',','))]),
-    [],['Année','Économie directe EUR','Économie batterie EUR','Remplacement EUR','Cumul panneaux EUR','Cumul avec batterie EUR'],
-    ...result.rows.map(r=>[r.year,...['solarSaving','batterySaving','replacement','solar','combined'].map(k=>(!investment(state).canCompare&&k==='solar'?'':r[k].toFixed(2).replace('.',',')))])];
+    [],['Année','Économie directe EUR','Économie batterie EUR','Cumul panneaux EUR','Cumul avec batterie EUR'],
+    ...result.rows.map(r=>[r.year,...['solarSaving','batterySaving','solar','combined'].map(k=>(!investment(state).canCompare&&k==='solar'?'':r[k].toFixed(2).replace('.',',')))])];
   const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='simulation-solaire.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });

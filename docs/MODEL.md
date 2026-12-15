@@ -42,7 +42,7 @@ Cycles complets équivalents = énergie annuelle restituée / capacité utilisab
 
 Les cycles annoncés par le fabricant servent de repère. Ils ne modifient ni les flux ni le calendrier des achats. Le modèle ne simule ni état de charge horaire, ni transfert entre les saisons.
 
-Le vieillissement simplifié réduit à la fois capacité et restitution cible. Un remplacement restaure le facteur batterie à 1 ; le vieillissement reprend aux anniversaires du modèle annuel. Son coût est comptabilisé dans son année. Les paramètres d’origine sont repris.
+Le vieillissement simplifié réduit à la fois capacité et restitution cible.
 
 ## Finances
 
@@ -53,12 +53,12 @@ Exactement : tarif(n) = prixInitial × (1 + croissanceTarif)^(n-1).
 
 Économie brute = énergie solaire utile × prix du kWh.
 Flux net panneaux = économie directe.
-Flux net combiné = flux panneaux + économie batterie - remplacements.
+Flux net combiné = flux panneaux + économie batterie.
 Gain marginal batterie = cumul combiné - cumul panneaux.
 
 Les trois bilans partagent les mêmes panneaux et le même taux direct. La première année n’est pas déjà dégradée. Les totaux ne sont pas arrondis avant calcul.
 
-Amortissement : premier passage d’un bilan annuel négatif à positif, interpolé linéairement. C’est une approximation annuelle ; un coût de remplacement peut ramener le bilan en négatif ensuite. Pas de revenu d’injection, réduction d’abonnement, crédit, fiscalité, subvention automatique, actualisation ou inflation indépendante du tarif. Les paramètres sont des hypothèses, jamais des prédictions garanties.
+Amortissement : premier passage d’un bilan annuel négatif à positif, interpolé linéairement. C’est une approximation annuelle. Pas de revenu d’injection, réduction d’abonnement, crédit, fiscalité, subvention automatique, actualisation ou inflation indépendante du tarif. Les paramètres sont des hypothèses, jamais des prédictions garanties.
 
 ## Production et provenance
 
@@ -69,7 +69,7 @@ Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géo
 - `studyYears` accepte `auto` (par défaut), 10, 15, 20 ou 30. En automatique, le moteur simule les années complètes de fonctionnement de la batterie ou 30 ans si elle est désactivée.
 - `panelLifetimeYears` : entier entre 1 et 60, 30 par défaut. Production nulle à partir de l’année suivante ; aucun remplacement automatique, ni valeur résiduelle.
 - `batteryLifetimeYears` accepte de 1 à 60 années entières (15 par défaut). Le dernier mois de la dernière année est entièrement inclus. `batteryLifetimeCycles` indique les cycles constructeur pour comparaison avec le cumul des décharges équivalentes.
-- `replacementMode` accepte `none` ou `duration`. Après la durée retenue, la batterie cesse de contribuer. En mode `duration`, une nouvelle batterie est facturée au début de la première année suivante présentant un besoin de stockage et un surplus solaire. Sa capacité et ses cycles repartent de leur valeur initiale. Aucun achat au-delà de l’étude.
+- Dès l’année suivante, la charge et la restitution tombent à zéro. Seule la production consommée directement réduit les achats au réseau.
 - La diminution annuelle de capacité est indépendante du budget de cycles. Cette approximation ne reproduit pas les courbes électrochimiques et ne déduit pas une durée calendaire du seul nombre de cycles.
 - L’année 1 sert de référence : la production de l’année 30 est multipliée par (1-d)^29. La phrase « après 30 ans révolus » utilise (1-d)^30.
 - Les anciens scénarios sauvegardés reçoivent les nouveaux paramètres par fusion avec les valeurs par défaut.
@@ -91,9 +91,9 @@ Le stockage applique ensuite son rendement aller-retour (85 % par défaut) uniqu
 
 Les aides de l’interface citent les sources JRC, SMA, Enphase et NREL/NLR. Les anciens résultats PVGIS sont invalidés lors de la migration pour éviter de leur appliquer deux fois les pertes système. Les réglages de batterie déjà enregistrés sont conservés.
 
-## Projection de la première batterie
+## Projection de la batterie
 
-Les cycles de la première batterie sont cumulés à partir des flux mensuels jusqu’à la fin de sa durée de fonctionnement, même si le bilan financier est plus court. Cette projection complémentaire ne change pas les dépenses de la période étudiée.
+Les cycles de la batterie sont cumulés à partir des flux mensuels jusqu’à la fin de sa durée de fonctionnement, même si le bilan financier est plus court. Cette projection complémentaire ne change pas les dépenses de la période étudiée.
 
 Le calcul de capacité reste indépendant des cycles annoncés et tient compte du vieillissement annuel.
 
@@ -103,4 +103,4 @@ Les curseurs représentent une répartition choisie : part directe et part envoy
 
 Les anciennes sauvegardes sans `selfUseRateVersion: 2` sont migrées en divisant leur ancien taux utile batterie par le rendement, dans la limite de 1 − taux direct. Cela préserve le scénario énergétique précédent. Les nouvelles configurations proposent 30 % en direct et 40 % vers le stockage : un scénario de départ, pas une moyenne nationale.
 
-Le bloc vieillissement projette la capacité de la batterie initiale après un nombre d’années révolues (`capacité × (1 − baisse)^années`), sans remplacement ni arrêt pour panne. Il se distingue de la capacité utilisée pendant chaque année financière (année 1 non dégradée). Le bilan affiche les cycles de la première année et leur cumul sur la durée retenue.
+Le bloc vieillissement projette la capacité de la batterie initiale après un nombre d’années révolues (`capacité × (1 − baisse)^années`). Il se distingue de la capacité utilisée pendant chaque année financière (année 1 non dégradée). Le bilan affiche les cycles de la première année et leur cumul sur la durée retenue.
