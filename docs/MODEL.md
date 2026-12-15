@@ -104,3 +104,11 @@ Les curseurs représentent une répartition choisie : part directe et part envoy
 Les anciennes sauvegardes sans `selfUseRateVersion: 2` sont migrées en divisant leur ancien taux utile batterie par le rendement, dans la limite de 1 − taux direct. Cela préserve le scénario énergétique précédent. Les nouvelles configurations proposent 30 % en direct et 40 % vers le stockage : un scénario de départ, pas une moyenne nationale.
 
 Le bloc vieillissement projette la capacité de la batterie initiale après un nombre d’années révolues (`capacité × (1 − baisse)^années`). Il se distingue de la capacité utilisée pendant chaque année financière (année 1 non dégradée). Le bilan affiche les cycles de la première année et leur cumul sur la durée retenue.
+
+## Jours sans soleil et pics de consommation
+
+Le curseur `gridReserve` fixe la part minimale des besoins mensuels achetée au réseau. Sa valeur initiale de 10 % est une hypothèse ajustable. La valeur zéro permet de retrouver le bilan sans marge. Les taux de production choisis restent inchangés.
+
+Pour une consommation C, le solaire utile est plafonné à C × (1 − gridReserve). Le calcul privilégie le direct puis utilise la batterie pour le solde jusqu’au plafond. Charge, pertes, cycles et économies sont recalculés à partir de la restitution retenue. La production non utilisée rejoint le surplus. Si les achats dépassaient déjà le minimum, le bilan du mois reste inchangé. Le calcul est répété chaque année, y compris après l’arrêt du stockage.
+
+Ce réglage ne reconstitue ni la chronologie des journées ni les puissances instantanées. Les [mesures de la HTW Berlin](https://solar.htw-berlin.de/wp-content/uploads/MEISSNER-2024-Feldmessdaten-von-Photovoltaik-Batteriesystemen.pdf#page=3) documentent la variabilité des situations. Elles ne déterminent pas de taux mensuel universel.

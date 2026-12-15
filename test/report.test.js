@@ -67,7 +67,7 @@ test('Le bilan distingue une couverture mensuelle de 100 % et la part de product
  const {monthlyLimit}=await import('../src/domain/report.js');
  const production=Array(12).fill(0);
  production[6]=663;
- const r=simulate({...freshState(),productionMode:'manual',production,consumption:Array(12).fill(250)});
+ const r=simulate({...freshState(),productionMode:'manual',gridReserve:0,production,consumption:Array(12).fill(250)});
  const months=r.firstYear.months,july=months[6];
  assert.equal(july.direct,198.9);
  assert.equal(july.battery.toFixed(1),'51.1');

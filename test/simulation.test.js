@@ -65,3 +65,28 @@ test('Paramètres PVGIS bornés et explicites',()=>{
   assert.throws(()=>parsePvgisParams(new URLSearchParams({...values,panelCount:1.5})));
   assert.throws(()=>parsePvgisParams(new URLSearchParams({...values,lat:''})));
 });
+
+test('La marge réseau réduit le stockage avant le direct et conserve les kWh',()=>{
+ const c={...freshState(),productionMode:'manual',production:Array(12).fill(663),consumption:Array(12).fill(250),price:.2};
+ const r=simulate(c),m=r.firstYear.months[6];
+ near(m.direct,198.9);near(m.battery,26.1);near(m.grid,25);near(m.gridAdjustment,25);
+ near(m.charge,26.1/.85);near(m.production,m.direct+m.charge+m.unused);
+ near(r.firstYear.cycles,12*26.1/c.capacity);near(r.rows[1].netCombined,225*12*.2);
+ const original=simulate({...c,gridReserve:0});
+ near(original.firstYear.months[6].grid,0);
+ near(original.rows[1].combined-r.rows[1].combined,60);
+ const high=calculateYear({...c,gridReserve:.3}).months[6];
+ near(high.direct,175);near(high.battery,0);near(high.grid,75);
+});
+test('Le plancher ne se cumule pas avec les achats nécessaires et reste actif après arrêt du stockage',()=>{
+ const c={...freshState(),productionMode:'manual',production:Array(12).fill(663),consumption:Array(12).fill(250),panelFade:0,batteryLifetimeYears:1};
+ const low=calculateYear({...c,production:Array(12).fill(50)});
+ near(low.totals.gridAdjustment,0);
+ near(low.totals.grid,calculateYear({...c,production:Array(12).fill(50),gridReserve:0}).totals.grid);
+ for(const a of [calculateYear(c,2),calculateYear({...c,batteryEnabled:false})]){
+   near(a.totals.gridAdjustment,0);near(a.totals.battery,0);near(a.months[0].grid,51.1);
+ }
+ near(calculateYear({...c,directRate:.8},2).months[0].grid,25);
+ near(calculateYear({...c,gridReserve:1}).useful,0);
+ for(const gridReserve of [-.01,1.01,NaN])assert.throws(()=>simulate({...c,gridReserve}));
+});

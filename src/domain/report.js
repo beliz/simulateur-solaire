@@ -52,3 +52,11 @@ export function monthlyLimit(months){
   if(!covered.length)return '';
   return 'Achats au réseau estimés à 0 kWh ('+covered.join(', ')+'). Le bilan mensuel couvre 100 % des besoins sur ces mois. Des achats restent possibles la nuit ou par temps couvert. Les économies peuvent donc être surestimées.';
 }
+
+export function reserveSummary(c,year){
+  if(!c.gridReserve)return '';
+  const count=year.months.filter(m=>m.gridAdjustment>1e-8).length;
+  const intro='Part minimale du réseau · '+percent(c.gridReserve)+' des besoins mensuels. ';
+  if(!count)return intro+'Cette marge ne modifie pas les achats de la première année.';
+  return intro+'La première année, la marge intervient sur '+count+' mois et ajoute '+fmt(year.totals.gridAdjustment,1)+' kWh d’achats au réseau par rapport au calcul sans marge.';
+}

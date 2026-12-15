@@ -13,7 +13,7 @@ import {setupCitySearch} from './ui/city-search.js';
 import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
 import {setupTabs} from './ui/tabs.js';
-import {reportSummary,storageExplanation,outcome,monthlyLimit} from './domain/report.js';
+import {reportSummary,storageExplanation,outcome,monthlyLimit,reserveSummary} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
 import {freshState} from './data/defaults.js';
 import {applyPreset} from './data/catalog.js';
@@ -28,7 +28,7 @@ const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
 const tabs=setupTabs();
 const numericFields=['panelLifetimeYears','batteryLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost'];
-const percentFields=['directRate','batteryRate','efficiency','batteryFade','priceGrowth','panelFade','inverterLoss'];
+const percentFields=['gridReserve','directRate','batteryRate','efficiency','batteryFade','priceGrowth','panelFade','inverterLoss'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts'];
 const form=$('project-form');
 form.querySelectorAll('.help-button').forEach(button=>button.addEventListener('click',()=>{
@@ -147,7 +147,7 @@ function renderResults() {
   $('storage-explanation').textContent=storageExplanation(state,a);
   $('storage-explanation').hidden=!$('storage-explanation').textContent;
   $('monthly-chart').innerHTML=monthlyChart(a.months);
-  $('monthly-limit').textContent=monthlyLimit(a.months);
+  $('monthly-limit').textContent=reserveSummary(state,a)||monthlyLimit(a.months);
   $('monthly-limit').hidden=!$('monthly-limit').textContent;
   $('finance-chart').innerHTML=financeChart(r.rows);
   const detail=$('finance-detail');
@@ -212,6 +212,11 @@ function refresh(calculate=false) {
     const maxRate=(100-Math.round(state.directRate*100))/100;
     $('batteryRate').max=Math.round(maxRate*100);
     if(state.batteryRate>maxRate) {state.batteryRate=maxRate;$('batteryRate').value=Math.round(maxRate*100);}
+    $('gridReserve-value').textContent=percent(state.gridReserve);
+    const margin=state.gridReserve;
+    $('reserve-example').textContent=margin
+      ? 'Sur un mois à 250 kWh, vous achetez au moins '+fmt(250*margin,1)+' kWh au réseau. Le solaire peut couvrir jusqu’à '+fmt(250*(1-margin),1)+' kWh. Si le réseau fournit déjà davantage, rien ne change.'
+      : 'Sans marge, le calcul peut couvrir 100 % des besoins sur un mois, même si vous achetez parfois de l’électricité la nuit.';
     $('directRate-value').textContent=percent(state.directRate);
     $('batteryRate-value').textContent=percent(state.batteryRate);
     $('battery-max').textContent=percent(maxRate)+' maximum';
@@ -302,6 +307,8 @@ $('export').addEventListener('click',()=>{
   const rows=[['Comme un pingouin au soleil — estimation mensuelle, sans simulation horaire'],
     ['Source',state.productionMode==='pvgis'?'PVGIS 5.3':state.manualEdited?'Saisie manuelle':'EXEMPLE'],
     ['Taux direct demandé',state.directRate],['Part envoyée à la batterie demandée',state.batteryEnabled?state.batteryRate:0],
+    ['Part minimale achetée au réseau (%)',Math.round(state.gridReserve*100)],
+    ['Achats supplémentaires liés à la marge (kWh, première année)',result.firstYear.totals.gridAdjustment.toFixed(2).replace('.',',')],
     ['Durée d’étude (ans)',result.studyYears],
     ...(result.firstBattery?[
       ['Durée de fonctionnement batterie (ans)',result.firstBattery.elapsedYears],

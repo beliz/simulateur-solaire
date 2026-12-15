@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import PDFDocument from 'pdfkit';
 import {simulate,MONTHS} from '../src/domain/simulation.js';
 import {photos} from '../src/data/photos.js';
-import {reportSummary,installation,storageExplanation,outcome,monthlyLimit} from '../src/domain/report.js';
+import {reportSummary,installation,storageExplanation,outcome,monthlyLimit,reserveSummary} from '../src/domain/report.js';
 import {productLink} from '../src/data/catalog.js';
 import {parsePvgisParams} from './pvgis.js';
 import {locationKey,pvgisLocation} from '../src/services/pvgis.js';
@@ -140,7 +140,7 @@ export async function generateReport(config){
   const fields=['consumption','production','direct','battery','charge','losses','unused','grid'];
   const rows=r.firstYear.months.map((m,i)=>[MONTHS[i],...fields.map(k=>f(m[k],1))]);rows.push(['Total',...fields.map(k=>f(t[k],1))]);
   table(['Mois','Conso.','Prod.','Direct','Batterie\nutile','Charge','Pertes','Surplus','Réseau'],rows,155,[43,59,59,59,59,58,58,58,58]);
-  const limit=monthlyLimit(r.firstYear.months);
+  const limit=reserveSummary(c,r.firstYear)||monthlyLimit(r.firstYear.months);
   if(limit)note(limit,693,88);
   section('Lecture du bilan',584);
   text('Production = consommation directe + énergie restituée par la batterie + pertes de stockage + surplus non valorisé.\nConsommation = solaire direct + énergie restituée par la batterie + achats au réseau.\nLa charge de la batterie inclut les pertes ; seule l’énergie restituée fait économiser de l’électricité.',42,614,10,muted);
@@ -165,6 +165,7 @@ export async function generateReport(config){
   ];specs.forEach((v,i)=>row(...v,129+i*24));
 
   row('Prix du kWh acheté / évolution annuelle',f(c.price,4)+' € / '+pct(c.priceGrowth),465);
+  row('Part minimale achetée au réseau',pct(c.gridReserve??0)+' des besoins mensuels',486);
   section('Points à retenir',510);
   text(r.notices.join('\n')||'Les économies dépendent du prix de l’électricité et de vos habitudes de consommation.',42,541,9,muted);
   const range=doc.bufferedPageRange();

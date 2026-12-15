@@ -29,6 +29,7 @@ export function validateConfig(c) {
   investment(c);
   energySeries(c.production,'Production');
   energySeries(c.consumption,'Consommation');
+  number(c.gridReserve??0,'Part minimale du réseau',0,1);
   number(c.directRate,'Autoconsommation directe',0,1);
   number(c.batteryRate,'Autoconsommation batterie',0,1);
   if(typeof c.batteryEnabled !== 'boolean') throw new TypeError('Batterie invalide');
@@ -67,12 +68,18 @@ function runYear(c,year,ledger) {
   const capacity=c.capacity*batteryFactor;
   const months=c.production.map((base,i)=>{
     const production=base*pvFactor,consumption=c.consumption[i];
-    const direct=Math.min(production*c.directRate,consumption),remaining=consumption-direct,surplus=production-direct;
+    const directTarget=Math.min(production*c.directRate,consumption);
+    const remaining=consumption-directTarget,surplus=production-directTarget;
     const dailyLimit=c.preservation?[31,28,31,30,31,30,31,31,30,31,30,31][i]*capacity*(c.socMax-c.socMin)/100:Infinity;
-    const battery=active?Math.min(production*c.batteryRate*batteryFactor*c.efficiency,remaining,surplus*c.efficiency,dailyLimit):0;
+    const batteryTarget=active?Math.min(production*c.batteryRate*batteryFactor*c.efficiency,remaining,surplus*c.efficiency,dailyLimit):0;
+    // Limit useful solar energy once, keeping direct use ahead of storage.
+    const ceiling=consumption*(1-(c.gridReserve??0));
+    const direct=Math.min(directTarget,ceiling);
+    const battery=Math.min(batteryTarget,ceiling-direct);
+    const gridAdjustment=(directTarget-direct)+(batteryTarget-battery);
     if(active)cycles+=battery/capacity;
-    const charge=battery/c.efficiency,losses=charge-battery,unused=Math.max(0,surplus-charge),grid=Math.max(0,remaining-battery);
-    return {production,consumption,direct,battery,charge,losses,unused,grid};
+    const charge=battery/c.efficiency,losses=charge-battery,unused=Math.max(0,production-direct-charge),grid=Math.max(0,consumption-direct-battery);
+    return {production,consumption,direct,battery,charge,losses,unused,grid,gridAdjustment};
   });
   ledger.used+=cycles;
   const totals=Object.fromEntries(Object.keys(months[0]).map(key=>[key,sum(months.map(m=>m[key]))]));
@@ -117,9 +124,9 @@ export function simulate(config) {
   const firstYear=years[0],notices=[];
   if(ledger.events.length)notices.push('La batterie cesse de contribuer à partir de l’année '+ledger.events[0].year+'.');
   if((c.panelLifetimeYears??30)<studyYears)notices.push('La production cesse après '+c.panelLifetimeYears+' ans, selon la durée de vie choisie. Aucun remplacement de panneaux n’est financé.');
-  if(firstYear.directRate+0.0001<c.directRate) notices.push('Le taux direct est plafonné par la consommation de certains mois.');
+  if(firstYear.directRate+0.0001<c.directRate) notices.push('La consommation disponible pour le solaire limite la part directe certains mois.');
   if(c.batteryEnabled && firstYear.totals.charge/(firstYear.totals.production||1)+0.0001<c.batteryRate)
-    notices.push('La part envoyée à la batterie est plafonnée par le surplus, les besoins restants et, avec la préservation, la plage de capacité accessible (un parcours par jour au maximum).');
+    notices.push('Seul le surplus utile aux besoins restants est stocké, dans la limite de la plage de charge si la préservation est activée.');
   if(c.batteryEnabled && firstYear.cycles>365)
     notices.push('Ce scénario exige plus d’un cycle complet équivalent par jour en moyenne. Vérifiez sa faisabilité : le calcul mensuel ne la garantit pas.');
   // Project the original battery independently of the selected financial horizon.
