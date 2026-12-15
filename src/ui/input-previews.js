@@ -1,5 +1,5 @@
 import {distributeAnnual,MONTHS,sum} from '../domain/simulation.js';
-import {fmt} from './format.js';
+import {fmt,tariff} from './format.js';
 import {consumptionPreview,tariffChart} from './input-charts.js';
 import {TARIFF_HISTORY,tariffScenario} from '../data/tariffs.js';
 export function setupInputPreviews(root=document){
@@ -18,6 +18,6 @@ export function setupInputPreviews(root=document){
     const valid=['price','priceGrowth'].every(id=>$(id).checkValidity()&&Number.isFinite($(id).valueAsNumber));
     const projected=valid?tariffScenario($('price').valueAsNumber,$('priceGrowth').valueAsNumber/100):[];
     $('energy-projection').innerHTML=tariffChart(TARIFF_HISTORY,projected);
-    $('energy-projection-note').textContent=projected.length?[1,10,20,30].map(year=>String(2026+year)+' : '+fmt(projected[year-1].value,4)+' €/kWh').join(' · '):'Renseignez un prix et une évolution annuelle valides pour afficher la projection.';
+    $('energy-projection-note').textContent=projected.length?[1,10,20,30].map(year=>String(2026+year)+' : '+tariff(projected[year-1].value)+' €/kWh').join(' · '):'Renseignez un prix et une évolution annuelle valides pour afficher la projection.';
   };
 }

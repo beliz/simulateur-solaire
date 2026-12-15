@@ -13,7 +13,7 @@ import {setupCitySearch} from './ui/city-search.js';
 import {setupInputPreviews} from './ui/input-previews.js';
 import {setupLocationMap} from './ui/location-map.js';
 import {setupTabs} from './ui/tabs.js';
-import {reportSummary,storageExplanation,outcome} from './domain/report.js';
+import {reportSummary,storageExplanation,outcome,monthlyLimit} from './domain/report.js';
 import {simulate,distributeAnnual,MONTHS,sum} from './domain/simulation.js';
 import {freshState} from './data/defaults.js';
 import {applyPreset} from './data/catalog.js';
@@ -70,7 +70,7 @@ function fillInputs() {
   $('consumption-mode').value=state.consumptionMode;
   $('production-mode').value=state.productionMode;
   $('batteryEnabled').checked=state.batteryEnabled;
-  for(const key of numericFields) $(key).value=state[key];
+  for(const key of numericFields) $(key).valueAsNumber=state[key];
   for(const key of percentFields) $(key).value=Number((state[key]*100).toFixed(6));
   for(const key of locationFields) $(key).value=state.location[key];
   if(state.location.panelCount===0)$('panelWatts').value='';
@@ -89,7 +89,6 @@ function updateVisibility() {
   $('manual-fields').hidden=pvgis;
   $('battery-fields').hidden=!enabled;
   $('battery-rate-fields').hidden=!enabled;
-  $('battery-advanced').hidden=!enabled;
   document.querySelectorAll('.battery-money,.battery-budget').forEach(e=>e.hidden=!enabled);
   for(const id of ['annual','profile']) $(id).disabled=monthly;
   for(let i=0;i<12;i++) {$('cons-'+i).disabled=!monthly;$('prod-'+i).disabled=pvgis;}
@@ -148,6 +147,8 @@ function renderResults() {
   $('storage-explanation').textContent=storageExplanation(state,a);
   $('storage-explanation').hidden=!$('storage-explanation').textContent;
   $('monthly-chart').innerHTML=monthlyChart(a.months);
+  $('monthly-limit').textContent=monthlyLimit(a.months);
+  $('monthly-limit').hidden=!$('monthly-limit').textContent;
   $('finance-chart').innerHTML=financeChart(r.rows);
   const detail=$('finance-detail');
   detail.dataset.summary='Amortissement estimé · '+payback(r.payback.combined,horizon);

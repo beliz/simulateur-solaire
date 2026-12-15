@@ -24,7 +24,7 @@ export function updateGuides(state){
  const guide=directGuide(demand,production);
  const kw=state.location.panelCount*state.location.panelWatts/1000;
  document.getElementById('storage-guide').textContent=kw>0&&demand>0?
-  'Pour votre installation, cela donne un plafond indicatif de '+fmt(Math.min(kw,demand/1000)*1.5,2)+' kWh utilisables.':'';
+  'Pour votre installation ('+fmt(kw*1000)+' Wc de panneaux et '+fmt(demand)+' kWh de consommation annuelle), cela donne un plafond indicatif de '+fmt(Math.min(kw,demand/1000)*1.5,2)+' kWh utilisables.':'';
  document.getElementById('direct-guide').textContent=!ready?'Calculez la production dans « Mes panneaux » pour obtenir votre repère.':
   !guide?'Renseignez une consommation et une production positives pour obtenir un repère.':
   (pv||state.manualEdited?'Dans votre cas':'Avec la production d’exemple')+', pour '+energy(demand)+' de besoins annuels, vos '+energy(production)+' de production représentent '+percent(guide.ratio)+' de vos besoins. Vous pouvez commencer avec '+guide.rate+' % d’autoconsommation directe.';

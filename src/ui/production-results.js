@@ -1,5 +1,4 @@
 import {fmt,energy} from './format.js';
-import {locationKey,pvgisLocation} from '../services/pvgis.js';
 const months=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
 export const escapeText=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const valid=e=>e&&Array.isArray(e.monthly)&&e.monthly.length===12&&e.monthly.every(n=>Number.isFinite(n)&&n>=0)&&Number.isFinite(e.tilt)&&Number.isFinite(e.azimuth);
@@ -18,16 +17,13 @@ export function productionBars(values,max=Math.max(1,...values),mini=false){
  return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Production mensuelle en kWh : '+values.map((n,i)=>months[i]+' '+fmt(n)).join(', ')+'">'+svg+'</svg>';
 }
 export function renderProduction(state,root=document){
- const host=root.getElementById('production-result'),historyHost=root.getElementById('production-history');
- const history=(state.productionHistory||[]).filter(valid).slice(0,12).map(e=>({...e,monthly:e.monthly.map(n=>n*(1-(state.inverterLoss??0)))})),data=state.productionSource;
- const max=Math.max(1,...history.flatMap(e=>e.monthly),...(data?.monthly||[]).map(n=>n*(1-(state.inverterLoss??0))));
- if(!data){host.hidden=true;}else{
-  const usable=data.monthly.map(n=>n*(1-(state.inverterLoss??0)));
-  const p=data.parameters||state.location,city=data.city?.name||history[0]?.city||state.city?.name||'Commune non sélectionnée';
-  const stale=data.key!==locationKey(pvgisLocation(state));
-  host.hidden=false;host.innerHTML='<div class="production-card-heading"><span>'+escapeText(city)+'</span><strong>'+energy(usable.reduce((a,b)=>a+b,0))+' / an</strong></div><p>Orientation : <strong>'+fmt(p.azimuth)+'°</strong> · Inclinaison : <strong>'+fmt(p.tilt)+'°</strong> · '+fmt(p.panelCount*p.panelWatts/1000,2)+' kWc</p><p class="hint">'+(stale?'Paramètres modifiés : ce résultat correspond au dernier calcul.':'Centre de la commune · première année, après pertes d’onduleur.')+'</p>'+productionBars(usable,max);
+ const historyHost=root.getElementById('production-history');
+ const history=(state.productionHistory||[]).filter(valid).slice(0,12);
+ if(!history.length&&state.productionSource?.monthly?.length===12){
+   history.push(recordProduction([],state.productionSource,state.city,state.productionSource.parameters||state.location)[0]);
  }
- const past=history;
+ const past=history.map(e=>({...e,monthly:e.monthly.map(n=>n*(1-(state.inverterLoss??0)))}));
+ const max=Math.max(1,...past.flatMap(e=>e.monthly));
  historyHost.hidden=!past.length;
- historyHost.innerHTML=past.length?'<h3>Historique des calculs</h3><p>Tous les graphiques utilisent le même réglage actuel de pertes d’onduleur et la même échelle.</p><div class="table-wrap"><table><thead><tr><th>Calcul et production annuelle</th><th>Répartition mensuelle · kWh</th></tr></thead><tbody>'+past.map(e=>'<tr><td><strong class="history-annual">'+energy(e.monthly.reduce((a,b)=>a+b,0))+' / an</strong>'+escapeText(e.city)+'<br>'+fmt(e.azimuth)+'° · inclinaison '+fmt(e.tilt)+'°<br>'+fmt(e.power,2)+' kWc · première année</td><td>'+productionBars(e.monthly,max,true)+'</td></tr>').join('')+'</tbody></table></div>':'';
+ historyHost.innerHTML=past.length?'<div class="table-wrap"><table><thead><tr><th>Calcul et production annuelle</th><th>Répartition mensuelle · kWh</th></tr></thead><tbody>'+past.map(e=>'<tr><td><strong class="history-annual">'+energy(e.monthly.reduce((a,b)=>a+b,0))+' / an</strong>'+escapeText(e.city)+'<br>'+fmt(e.azimuth)+'° · inclinaison '+fmt(e.tilt)+'°<br>'+fmt(e.power,2)+' kWc · première année</td><td>'+productionBars(e.monthly,max,true)+'</td></tr>').join('')+'</tbody></table></div>':'';
 }

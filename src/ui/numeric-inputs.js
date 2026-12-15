@@ -10,8 +10,25 @@ export function setupNumericInputs(root=document){
  const inputs=[...root.querySelectorAll('input[type="number"]')];
  for(const input of inputs){
   input.type='text';input.inputMode=input.step==='1'?'numeric':'decimal';input.dataset.numeric='true';
-  Object.defineProperty(input,'valueAsNumber',{get(){return parseNumber(this.value);},set(value){this.value=displayNumber(value);}});
-  input.addEventListener('blur',()=>{validate(input);if(input.checkValidity()&&input.value.trim())input.value=displayNumber(input.valueAsNumber);});
+  // Keep the invoice amount available to the model while displaying rounded prices.
+  let rounded,exact;
+  Object.defineProperty(input,'valueAsNumber',{
+   get(){return rounded!==undefined&&this.value===rounded?exact:parseNumber(this.value);},
+   set(value){rounded=undefined;this.value=displayNumber(value);}
+  });
+  input.addEventListener('focus',()=>{
+   if(rounded!==undefined&&input.value===rounded)input.valueAsNumber=exact;
+  });
+  input.addEventListener('input',()=>{rounded=undefined;});
+  input.formatValue=()=>{
+   const value=input.valueAsNumber;
+   if(!input.dataset.precision){input.value=displayNumber(value);return;}
+   const digits=Number(input.dataset.precision);
+   exact=value;
+   rounded=value.toLocaleString('fr-FR',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+   input.value=rounded;
+  };
+  input.addEventListener('blur',()=>{validate(input);if(input.checkValidity()&&input.value.trim())input.formatValue();});
   input.addEventListener('input',()=>validate(input));
  }
  function validate(input){
@@ -23,5 +40,5 @@ export function setupNumericInputs(root=document){
   else if(raw&&input.step==='1'&&!Number.isInteger(n))error='Saisissez un nombre entier.';
   input.setCustomValidity(error);
  }
- return ()=>{for(const input of inputs){validate(input);if(input!==document.activeElement&&input.checkValidity()&&input.value.trim())input.value=displayNumber(input.valueAsNumber);}};
+ return ()=>{for(const input of inputs){validate(input);if(input!==document.activeElement&&input.checkValidity()&&input.value.trim())input.formatValue();}};
 }

@@ -62,3 +62,18 @@ test('Le budget de la carte et du bilan reste identique pour tout type d’ondul
  const year=simulate(scenario).firstYear;
  assert.match(storageExplanation(scenario,year),/40 %.*480 kWh.*85 %.*408 kWh.*34 %/);
 });
+
+test('Le bilan distingue une couverture mensuelle de 100 % et la part de production utilisée',async()=>{
+ const {monthlyLimit}=await import('../src/domain/report.js');
+ const production=Array(12).fill(0);
+ production[6]=663;
+ const r=simulate({...freshState(),productionMode:'manual',production,consumption:Array(12).fill(250)});
+ const months=r.firstYear.months,july=months[6];
+ assert.equal(july.direct,198.9);
+ assert.equal(july.battery.toFixed(1),'51.1');
+ assert.equal(july.grid,0);
+ assert.equal(((july.direct+july.battery)/july.production*100).toFixed(1),'37.7');
+ assert.match(monthlyLimit(months),/Juil\./);
+ assert.equal(monthlyLimit(months.map(m=>({...m,grid:1}))), '');
+ assert.equal(monthlyLimit([{consumption:0,grid:0}]),'');
+});

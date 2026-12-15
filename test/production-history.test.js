@@ -17,3 +17,12 @@ test('Chaque calcul figure immédiatement dans l’historique, avec ses valeurs 
  assert.equal((hosts['production-history'].innerHTML.match(/<tr>/g)||[]).length,3);
  assert.match(productionBars(Array(12).fill(123),123,true),/>123<\/text>/);
 });
+test('La production enregistrée reste visible une seule fois après migration',()=>{
+ const target={};
+ const root={getElementById(id){assert.equal(id,'production-history');return target;}};
+ renderProduction({productionSource:{monthly:Array(12).fill(100)},inverterLoss:.05,
+   location:{tilt:30,azimuth:180,panelCount:8,panelWatts:500}},root);
+ assert.equal(target.innerHTML.match(/<svg/g).length,1);
+ assert.match(target.innerHTML.replace(/\s/g,''),/1140kWh/);
+ assert.doesNotMatch(target.innerHTML,/Historique des calculs|Tous les graphiques/);
+});

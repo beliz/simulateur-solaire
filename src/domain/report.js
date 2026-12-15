@@ -1,4 +1,4 @@
-import {sum} from './simulation.js';
+import {sum,MONTHS} from './simulation.js';
 import {CATALOG} from '../data/catalog.js';
 import {investment} from './costs.js';
 import {fmt,percent,energy} from '../ui/format.js';
@@ -45,4 +45,10 @@ export function storageExplanation(c,year){
 export function outcome(c,r){
   const net=r.rows.at(-1).combined,money=value=>fmt(value)+' €';
   return (c.productionMode==='manual'&&!c.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+money(r.costs.total)+' et économisez environ '+money(r.firstYear.useful*c.price)+' d’électricité la première année. Au bout de '+yearLabel(r.studyYears)+', '+(net>=0?'votre gain net estimé atteint '+money(net):'il vous reste '+money(-net)+' à amortir')+'.';
+}
+
+export function monthlyLimit(months){
+  const covered=months.flatMap((m,i)=>m.consumption>0&&m.grid<1e-8?[MONTHS[i]]:[]);
+  if(!covered.length)return '';
+  return 'Achats au réseau estimés à 0 kWh ('+covered.join(', ')+'). Le bilan mensuel couvre 100 % des besoins sur ces mois. Des achats restent possibles la nuit ou par temps couvert. Les économies peuvent donc être surestimées.';
 }
