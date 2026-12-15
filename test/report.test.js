@@ -6,7 +6,7 @@ import {simulate} from '../src/domain/simulation.js';
 import {reportSummary} from '../src/domain/report.js';
 
 test('Chaque kit est sourcé, préremplit sa capacité et préserve le budget utilisateur',()=>{
-  for(const p of CATALOG.filter(p=>p.source)){
+  for(const p of CATALOG.filter(p=>p.source&&p.kind!=='panels')){
     const c=applyPreset({...freshState(),solarCost:876,batteryCost:543},p.id);
     assert.equal(c.solarCost,876);assert.equal(c.batteryCost,543);
     assert.equal(c.productionSource,null);assert.equal(c.productionMode,'pvgis');
@@ -67,7 +67,7 @@ test('Impression locale du bilan et restauration des détails après fermeture',
    'panel-simulation':{hidden:false},
    'simulation-results':{hidden:false,querySelector:()=>details},
    'finance-detail':finance,
-   'download-pdf':{addEventListener:(name,fn)=>events[name]=fn}
+   'print-results':{addEventListener:(name,fn)=>events[name]=fn}
  };
  const document={title:'Accueil',body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}},getElementById:id=>elements[id]};
  let calls=0;

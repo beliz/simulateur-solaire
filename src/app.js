@@ -1,4 +1,4 @@
-import {setupPrint} from './ui/print.js';
+import {setupPrint} from './ui/print.js?v=local-print-2';
 import {renderResults} from './ui/results.js';
 import {setupNumericInputs} from './ui/numeric-inputs.js';
 import {renderProduction,recordProduction} from './ui/production-results.js';

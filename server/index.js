@@ -30,6 +30,11 @@ export const server=createServer(async(req,res)=>{
       recordUsage(event,visitor);return send(res,200,{ok:true});
     }catch{return send(res,400,{error:'Événement invalide'});}
   }
+  // Tabs opened before the switch to native printing still POST their scenario.
+  if(url.pathname==='/api/report'&&req.method==='POST'){
+    req.resume();
+    return send(res,410,{error:'Cette page utilise l’ancien export. Rechargez-la (Ctrl + F5 sous Windows), relancez la simulation puis cliquez sur « Imprimer ou enregistrer en PDF ».'});
+  }
   if(req.method!=='GET') return send(res,405,{error:'Méthode non autorisée'});
   if(url.pathname==='/api/pvgis') {
     const now=Date.now();

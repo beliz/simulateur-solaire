@@ -7,6 +7,7 @@ export function loadState() {
     const saved=JSON.parse(localStorage.getItem(KEY));
     if(!saved || saved.version!==SCHEMA_VERSION) return freshState();
     const state={...freshState(),...saved,location:{...freshState().location,...saved.location}};
+    if(!PRODUCTS.some(p=>p.id===state.catalogId))state.catalogId='custom';
     if(Number.isFinite(saved.gridReserve))state.gridReserve=Math.max(0,Math.min(4,Math.round(saved.gridReserve*20)))/20;
     if(saved.batteryLifetimeYears===undefined && saved.studyYears===30)state.studyYears='auto';
     delete state.replacementMode;delete state.replacementCost;

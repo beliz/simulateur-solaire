@@ -54,7 +54,7 @@ test('Seuil non atteint : aucun achat et refus des durées invalides',()=>{
 });
 test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
   for(const p of CATALOG.filter(p=>p.source)){
-    assert.equal(applyPreset(freshState(),p.id).batteryLifetimeCycles,p.cycles);
+    if(p.kind!=='panels')assert.equal(applyPreset(freshState(),p.id).batteryLifetimeCycles,p.cycles);
     if(p.archived)assert.equal(productLink(p),null);
     else assert.match(productLink(p).url,/\?variant=\d+$/);
   }

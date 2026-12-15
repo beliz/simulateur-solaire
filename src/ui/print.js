@@ -24,7 +24,7 @@ export function setupPrint(win=window){
   }
   win.addEventListener('beforeprint',prepare);
   win.addEventListener('afterprint',restore);
-  doc.getElementById('download-pdf').addEventListener('click',()=>{
+  doc.getElementById('print-results').addEventListener('click',()=>{
     if(!panel.hidden&&!results.hidden)win.print();
   });
 }

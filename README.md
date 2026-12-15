@@ -38,7 +38,7 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Bilan cumulé de l’installation complète et estimation du délai d’amortissement.
 - Projection automatique ou manuelle sur 10, 15, 20 ou 30 ans, avec vieillissement et arrêt du stockage à la durée retenue.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
-- Kits EcoFlow STREAM par marque, prix et capacité annoncée, avec configuration libre.
+- Kits EcoFlow STREAM 5000 et panneaux seuls. Un lot de panneaux active le budget détaillé et désactive la batterie. Les prix saisis pour les supports et l’onduleur restent disponibles.
 - Tests du domaine et validation des paramètres PVGIS.
 
 Les données initiales et prix sont des **exemples**, pas une proposition commerciale ni une estimation pour l’adresse de l’utilisateur. En mode manuel, changer les panneaux ne modifie pas la production saisie. En mode PVGIS, tout changement pertinent invalide le résultat jusqu’au nouveau calcul. Aucune production de remplacement silencieuse en cas d’erreur API.
