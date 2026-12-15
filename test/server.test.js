@@ -35,7 +35,7 @@ test('HTTP : interface, modules, routes privées et validation API',async(t)=>{
   const invalid=await fetch(base+'/api/pvgis?lat=100');
   assert.equal(invalid.status,400);assert.match((await invalid.json()).error,/Paramètre invalide/);
   assert.equal((await fetch(base,{method:'POST'})).status,405);
-  const report=await fetch(base+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(freshState())});
+  const report=await fetch(base+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freshState(),productionMode:'manual'})});
   assert.equal(report.status,200);assert.equal(report.headers.get('content-type'),'application/pdf');
   assert.equal(Buffer.from(await report.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
   assert.equal((await fetch(base+'/gestion-solaire/stats')).status,401);

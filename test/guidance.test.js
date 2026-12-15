@@ -31,3 +31,13 @@ test('La courbe inclut tout le budget, y compris avec un prix global et sans sto
   assert.ok(svg.replace(/\s/g,'').includes('Bilannet-'+r.costs.total+'€'));
  }
 });
+
+test('Le franchissement de 70 % ne met pas hors service le stockage et ne facture rien',()=>{
+ const c={...freshState(),productionMode:'manual',studyYears:20,batteryFade:.025,batteryLifetimeCycles:10000,replacementMode:'cycles'};
+ const r=simulate(c);
+ const {months}=serviceLife(c,r.batteryLifetimeMonths);
+ assert.equal(months,170);
+ assert.ok(r.years[15].effectiveCapacity<c.capacity*.7);
+ assert.ok(r.years[15].totals.battery>0);
+ assert.equal(r.rows[16].replacement,0);
+});

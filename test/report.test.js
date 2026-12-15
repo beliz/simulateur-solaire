@@ -23,7 +23,7 @@ test('Le récapitulatif utilise le taux réellement retenu et les unités énerg
 });
 test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
   for(const batteryEnabled of [true,false])for(const studyYears of [10,20,30]){
-    const pdf=await generateReport({...freshState(),batteryEnabled,studyYears});
+    const pdf=await generateReport({...freshState(),productionMode:'manual',batteryEnabled,studyYears});
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
     assert.match(pdf.toString('latin1'),new RegExp('/Count '+(6+(batteryEnabled?1:0)+Math.ceil((studyYears+1)/11))+'\\b'));
     assert.match(pdf.toString('latin1'),/FontFile2/);
@@ -38,7 +38,7 @@ test('Un rapport refuse les données invalides ou un PVGIS périmé',()=>{
 
 test('Le PDF accepte le kit global sans répartition artificielle du prix',async()=>{
  for(const batteryEnabled of [true,false]){
-  const c={...freshState(),pricingMode:'kit',kitCost:3000,accessoriesCost:150,batteryEnabled};
+  const c={...freshState(),productionMode:'manual',pricingMode:'kit',kitCost:3000,accessoriesCost:150,batteryEnabled};
   const pdf=await generateReport(c);
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
   assert.equal(simulate(c).costs.total,3150);

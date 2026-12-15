@@ -8,7 +8,7 @@ import {groupKits,kitLabel} from '../src/ui/kits.js';
 import {loadState} from '../src/services/storage.js';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
 test('Répartition avant stockage : les pertes sont déduites une fois dans le bilan',()=>{
- const c={...freshState(),production:Array(12).fill(1000),consumption:Array(12).fill(2000),directRate:.3,batteryRate:.4,efficiency:.85,capacity:10,batteryLifetimeCycles:100000};
+ const c={...freshState(),productionMode:'manual',production:Array(12).fill(1000),consumption:Array(12).fill(2000),directRate:.3,batteryRate:.4,efficiency:.85,capacity:10,batteryLifetimeCycles:100000};
  const m=calculateYear(c).months[0];
  near(m.direct,300);near(m.charge,400);near(m.battery,340);near(m.losses,60);near(m.unused,300);
  const full=calculateYear({...c,batteryRate:.7}).months[0];

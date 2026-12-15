@@ -4,7 +4,7 @@ Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utili
 
 ## Réglages initiaux
 
-Modifiez [src/data/defaults.js](src/data/defaults.js) pour les nouveaux projets. Les scénarios déjà enregistrés dans le navigateur gardent leurs valeurs jusqu’à réinitialisation. La carte démarre à Joze sans sélectionner de commune. Prix initial de 0,2001 €/kWh TTC (Tarif Bleu Base 6 kVA au 1er août 2026), hausse annuelle hypothétique de 3 %, étude sur 30 ans.
+Modifiez [src/data/defaults.js](src/data/defaults.js) pour les nouveaux projets. Les scénarios déjà enregistrés dans le navigateur gardent leurs valeurs jusqu’à réinitialisation. PVGIS est sélectionné par défaut. La carte démarre à Joze sans sélectionner de commune. Prix initial de 0,2001 €/kWh TTC (Tarif Bleu Base 6 kVA au 1er août 2026), hausse annuelle hypothétique de 3 %, étude sur 30 ans.
 
 Le bilan présente le coût complet. La durée d’utilisation indicative de la batterie retient le premier seuil atteint entre le budget de cycles au rythme initial et 70 % de capacité restante. Seul le remplacement sur cycles, si activé, déclenche une dépense.
 
@@ -173,7 +173,7 @@ La durée théorique d’épuisement des cycles répète le rythme mensuel d’u
 
 PVGIS est systématiquement appelé avec `loss=0`. Ses corrections de température et d’incidence demeurent actives. Les résultats bruts sont mis en cache sans les hypothèses utilisateur de conversion ou de vieillissement.
 Le simulateur applique 3,5 % de pertes d’onduleur à la production PVGIS, puis 0,5 % de baisse annuelle des panneaux à partir de la deuxième année. Les deux valeurs sont modifiables. La saisie mensuelle manuelle représente une production déjà nette de l’onduleur ; elle ne subit donc que le vieillissement.
-Le rendement batterie par défaut est 85 % (repère NREL/NLR ATB 2025, système résidentiel), sa baisse de capacité annuelle 2 % (hypothèse simplifiée, pas donnée fabricant). Les scénarios enregistrés conservent leurs réglages batterie.
+Le rendement batterie par défaut est 85 % (repère NREL/NLR ATB 2025, système résidentiel), sa baisse de capacité annuelle 2,5 % (hypothèse simplifiée, pas donnée fabricant). Les scénarios enregistrés conservent leurs réglages batterie.
 Les pertes de câbles, salissures et ombrages locaux ne sont pas quantifiées séparément. La batterie est modélisée comme un stockage supplémentaire côté alternatif, approximation à adapter aux systèmes intégrés côté continu.
 
 ## Répartition du solaire et relecture (10 décembre 2026)

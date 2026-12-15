@@ -142,9 +142,9 @@ function renderResults() {
   const net=last.combined;
   $('outcome').textContent=(state.productionMode==='manual'&&!state.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+euro(costs.total)+' et économisez environ '+euro(gross)+' d’électricité la première année. Au bout de '+horizon+' ans, '+(net>=0?'votre gain net estimé atteint '+euro(net):'il vous reste '+euro(-net)+' à amortir')+'.';
   $('metrics').innerHTML=metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
-    metric('Économies d’électricité / an',euro(gross),'Première année',true)+
-    metric('Bilan net à '+horizon+' ans',euro(net),'Achat et frais inclus');
-  $('secondary-metrics').innerHTML=(withBattery?metric('Durée d’utilisation estimée de la batterie',life.months===null?'Non estimable':lifetimeLabel(life.months),life.reason+'. Estimation au premier des deux seuils (capacité ou cycles), sans prédiction de panne.',true):'')+
+    metric('Économies d’électricité / an',euro(gross),'Première année')+
+    metric('Bilan net à '+horizon+' ans',euro(net),'Achat et frais inclus',net>=0);
+  $('secondary-metrics').innerHTML=(withBattery?metric('Premier seuil de vieillissement de la batterie',life.months===null?'Non estimable':lifetimeLabel(life.months),life.reason+'. Le premier des deux seuils (70 % de capacité ou cycles annoncés) sert de repère. La batterie peut encore fonctionner.',true):'')+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile');
   $('monthly-chart').innerHTML=monthlyChart(a.months);
   $('finance-chart').innerHTML=financeChart(r.rows);
@@ -181,7 +181,7 @@ function renderResults() {
 }
 function refresh(calculate=false) {
   if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;$('simulation-empty').hidden=false;}
-  $('direct-guide').textContent='Complétez les champs pour obtenir votre repère.';
+  $('direct-guide').textContent='';
   $('storage-guide').textContent='';
   formatNumbers();
   updateVisibility();

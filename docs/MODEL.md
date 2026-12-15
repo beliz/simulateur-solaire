@@ -87,7 +87,7 @@ PVGIS reçoit toujours `loss=0`, sans désactiver son modèle de température ou
 
 En mode PVGIS, pour l’année n : `P(n) = P_PVGIS × (1 − inverterLoss) × (1 − panelFade)^(n−1)`. En mode manuel, les kWh saisis sont déjà nets de conversion onduleur : seule la baisse annuelle est appliquée. Valeurs initiales : 3,5 % de pertes onduleur et 0,5 %/an pour les panneaux.
 
-Le stockage applique ensuite son rendement aller-retour (85 % par défaut) uniquement à l’énergie qui le traverse. Sa baisse de capacité annuelle de 2 % est une hypothèse simplifiée, modifiable et indépendante du seuil de cycles. Ce modèle correspond à un stockage couplé côté alternatif ; un système intégré côté continu peut avoir d’autres chemins de conversion. Les pertes des câbles, salissures et ombrages proches ne sont pas quantifiées séparément.
+Le stockage applique ensuite son rendement aller-retour (85 % par défaut) uniquement à l’énergie qui le traverse. Sa baisse de capacité annuelle de 2,5 % est une hypothèse simplifiée, modifiable et indépendante du seuil de cycles. Ce modèle correspond à un stockage couplé côté alternatif ; un système intégré côté continu peut avoir d’autres chemins de conversion. Les pertes des câbles, salissures et ombrages proches ne sont pas quantifiées séparément.
 
 Les aides de l’interface citent les sources JRC, SMA, Enphase et NREL/NLR. Les anciens résultats PVGIS sont invalidés lors de la migration pour éviter de leur appliquer deux fois les pertes système. Les réglages de batterie déjà enregistrés sont conservés.
 

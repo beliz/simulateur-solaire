@@ -22,7 +22,7 @@ test('Conservation de l’énergie avec pertes et plafonds',()=>{
   }
 });
 test('1000 produits : 300 directs, 200 chargés, 180 restitués',()=>{
-  const c={...freshState(),production:Array(12).fill(1000),consumption:Array(12).fill(2000),batteryRate:0.2,efficiency:0.9};
+  const c={...freshState(),productionMode:'manual',production:Array(12).fill(1000),consumption:Array(12).fill(2000),batteryRate:0.2,efficiency:0.9};
   const m=calculateYear(c).months[0];
   near(m.direct,300);near(m.charge,200);near(m.battery,180);near(m.losses,20);near(m.unused,500);near(m.grid,1520);
 });
@@ -36,11 +36,11 @@ test('Sans batterie : deux scénarios identiques et zéro perte batterie',()=>{
   for(const row of r.rows) near(row.solar,row.combined);
 });
 test('Surplus insuffisant : pertes prises une seule fois',()=>{
-  const r=calculateYear({...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),directRate:0.8,batteryRate:1,efficiency:0.9});
+  const r=calculateYear({...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),directRate:0.8,batteryRate:1,efficiency:0.9});
   near(r.months[0].battery,18);near(r.months[0].losses,2);near(r.months[0].unused,0);
 });
 test('Amortissement et gain incrémental sans anciens frais d’entretien',()=>{
-  const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),
+  const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),
     directRate:0.5,batteryRate:0.3,solarCost:300,batteryCost:200,price:1,degradation:0,batteryFade:0,panelFade:0,
     maintenance:100,batteryMaintenance:10,replacementYear:2,replacementCost:150};
   const r=simulate(c);

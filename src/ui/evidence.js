@@ -33,12 +33,12 @@ export function renderEvidence(){
  document.getElementById('self-consumption-evidence').innerHTML=`
  <p><strong id="direct-guide" aria-live="polite"></strong></p>
  <p>Plus vous consommez pendant les heures de soleil, plus cette part augmente. Essayez de programmer le chauffe-eau ou le lave-linge à ces heures.</p>
- <div class="table-wrap"><table><caption>Exemple pour 6 000 kWh de besoins par an</caption>
- <thead><tr><th>Production annuelle</th><th>Part des besoins</th><th>Part de la production utilisée en direct</th></tr></thead>
- <tbody><tr><th>2 000 kWh</th><td>Un tiers</td><td>60 à 90 %</td></tr>
- <tr><th>3 000 kWh</th><td>La moitié</td><td>40 à 60 %</td></tr>
- <tr><th>6 000 kWh</th><td>La totalité</td><td>20 à 40 %</td></tr></tbody></table></div>
- <p>Ces fourchettes viennent de simulations sur 144 foyers allemands. Notre suggestion relie les milieux des trois fourchettes. Au-delà du tableau, elle reprend le repère le plus proche, dans la limite de vos besoins annuels.</p>
+ <div class="table-wrap"><table><caption>Exemples d’autoconsommation directe</caption>
+ <thead><tr><th>Consommation annuelle</th><th>Production maximum théorique</th><th>Part des besoins</th><th>Part de la production utilisée en direct</th></tr></thead>
+ <tbody><tr><th>6 000 kWh</th><td>6 000 kWh</td><td>2 000 kWh</td><td>Un tiers</td><td>60 à 90 %</td></tr>
+ <tr><th>6 000 kWh</th><td>6 000 kWh</td><td>3 000 kWh</td><td>La moitié</td><td>40 à 60 %</td></tr>
+ <tr><th>6 000 kWh</th><td>6 000 kWh</td><td>La totalité</td><td>20 à 40 %</td></tr></tbody></table></div>
+ <p>Ces fourchettes viennent de simulations sur 144 foyers allemands.</p>
  <p>${link('jrc')} · ${link('ademe')}</p>`;
  document.getElementById('battery-consumption-evidence').innerHTML=`
  <p>Choisissez la part de toute la production qui ira dans la batterie. Elle dépend du surplus en journée, de la place disponible et de vos besoins le soir.</p>

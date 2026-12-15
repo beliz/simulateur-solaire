@@ -20,7 +20,7 @@ test('Les panneaux cessent de produire après la durée choisie',()=>{
   near(r.years[12].totals.grid,r.years[12].totals.consumption);
 });
 test('Seuil atteint : arrêt sans renouvellement, renouvellements répétés sinon',()=>{
-  const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),
+  const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),
     batteryLifetimeCycles:5,capacity:1,batteryFade:0,degradation:0,batteryRate:0.2,studyYears:30,replacementCost:123};
   const stopped=simulate(c);
   near(stopped.years[0].totals.battery,5);near(stopped.years[1].totals.battery,0);
@@ -30,7 +30,7 @@ test('Seuil atteint : arrêt sans renouvellement, renouvellements répétés sin
   assert.deepEqual(calculateYear({...c,replacementMode:'cycles'},3),r.years[2]);
 });
 test('Aucun achat après la fin des panneaux, sans batterie ou sans besoin de recharge',()=>{
-  const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),batteryLifetimeCycles:1,capacity:1,replacementMode:'cycles',panelLifetimeYears:1};
+  const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),batteryLifetimeCycles:1,capacity:1,replacementMode:'cycles',panelLifetimeYears:1};
   const r=simulate(c);assert.ok(r.rows[1].replacement>0);assert.ok(r.rows.slice(2).every(y=>y.replacement===0));
   for(const patch of [{batteryEnabled:false},{batteryRate:0},{consumption:Array(12).fill(0)}])assert.ok(simulate({...c,...patch}).rows.every(y=>y.replacement===0));
 });
@@ -58,7 +58,7 @@ test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
 });
 
 test('Durée théorique au-delà de 30 ans, indépendante de la fin des panneaux',()=>{
- const c={...freshState(),production:Array(12).fill(100),consumption:Array(12).fill(1000),capacity:10,batteryRate:0.2,efficiency:1,panelFade:0,batteryFade:0,batteryLifetimeCycles:1080,panelLifetimeYears:10};
+ const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),capacity:10,batteryRate:0.2,efficiency:1,panelFade:0,batteryFade:0,batteryLifetimeCycles:1080,panelLifetimeYears:10};
  const r=simulate(c);
  assert.equal(r.batteryLifetimeMonths,540); // 24 cycles/an, soit 45 ans.
  assert.equal(simulate({...c,panelLifetimeYears:60,studyYears:30}).batteryLifetimeMonths,540);
