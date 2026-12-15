@@ -23,11 +23,11 @@ test('HTTP : interface, modules, routes privées et validation API',async(t)=>{
   });
   const base='http://127.0.0.1:'+port;
   const home=await fetch(base);
-  assert.equal(home.status,200);assert.match(await home.text(),/Pingouin Solaire/);
+  assert.equal(home.status,200);assert.match(await home.text(),/Comme un pingouin au soleil/);
   assert.match(home.headers.get('content-security-policy'),/default-src 'self'/);
   assert.match(home.headers.get('content-security-policy'),/img-src[^;]*https:\/\/tile\.openstreetmap\.org/);
   assert.equal(home.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
-  for(const path of ['/src/ui/location-map.js','/src/vendor/leaflet/leaflet.js','/src/vendor/leaflet/leaflet.css'])assert.equal((await fetch(base+path)).status,200);
+  for(const path of ['/src/pingouin.svg','/src/ui/location-map.js','/src/vendor/leaflet/leaflet.js','/src/vendor/leaflet/leaflet.css'])assert.equal((await fetch(base+path)).status,200);
   const module=await fetch(base+'/src/domain/simulation.js');
   assert.equal(module.status,200);assert.match(module.headers.get('content-type'),/javascript/);
   for(const path of ['/server/index.js','/server/admin.js','/.data/usage.json','/.git/config','/package.json','/src/%2e%2e%2fserver/index.js'])

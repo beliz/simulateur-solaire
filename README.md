@@ -1,6 +1,12 @@
-# Pingouin Solaire — simulateur d’autoconsommation
+# Comme un pingouin au soleil — simulateur d’autoconsommation
 
-Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et énergie utile restituée par la batterie. Interface en français, responsive, thème clair.
+Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utilisateur : consommation directe et part envoyée à la batterie avant pertes. Interface en français, responsive, thème clair.
+
+## Réglages initiaux
+
+Modifiez [src/data/defaults.js](src/data/defaults.js) pour les nouveaux projets. Les scénarios déjà enregistrés dans le navigateur gardent leurs valeurs jusqu’à réinitialisation. La carte démarre à Joze sans sélectionner de commune. Prix initial de 0,2001 €/kWh TTC (Tarif Bleu Base 6 kVA au 1er août 2026), hausse annuelle hypothétique de 3 %, étude sur 30 ans.
+
+Le bilan présente le coût complet. La durée d’utilisation indicative de la batterie retient le premier seuil atteint entre le budget de cycles au rythme initial et 70 % de capacité restante. Seul le remplacement sur cycles, si activé, déclenche une dépense.
 
 ## Démarrer
 
@@ -29,10 +35,10 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Deux sliders d’autoconsommation exprimés par rapport à la production solaire.
 - Batterie facultative : capacité utilisable, rendement aller-retour, coût, vieillissement simplifié.
 - Conservation des flux mensuels, surplus non rémunéré, plafonnement par les besoins.
-- Comparaison panneaux seuls / panneaux + batterie / rentabilité marginale du stockage.
+- Bilan cumulé de l’installation complète et estimation du délai d’amortissement.
 - Projection sur 10, 20 ou 30 ans, réglable dans les résultats : prix du kWh, dégradation, remplacement au seuil de cycles facultatif.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
-- Trois kits EcoFlow sourcés : STREAM Pro 900 Wc, STREAM Ultra 1 800 Wc et STREAM Ultra + AC Pro 1 800 Wc. Capacité utilisable estimée à 90 % du nominal ; prix et rendement à vérifier par l’utilisateur.
+- Kits EcoFlow STREAM par marque, prix et capacité annoncée, avec configuration libre.
 - Tests du domaine et validation des paramètres PVGIS.
 
 Les données initiales et prix sont des **exemples**, pas une proposition commerciale ni une estimation pour l’adresse de l’utilisateur. En mode manuel, changer les panneaux ne modifie pas la production saisie. En mode PVGIS, tout changement pertinent invalide le résultat jusqu’au nouveau calcul. Aucune production de remplacement silencieuse en cas d’erreur API.
@@ -75,7 +81,7 @@ Les tests Node sont fournis via npm test. Un environnement Node et une vérifica
 
 ## Interface et PDF (v0.3)
 
-Six onglets à grandes icônes : situation, panneaux, batterie, autoconsommation, prix de l’énergie et Ma Simulation (étape finale accentuée). Les blocs financiers sont distingués en ocre. Un calcul explicite affiche le récapitulatif puis les résultats ; toute modification de configuration masque les anciens résultats et invalide leur export ; le sélecteur de durée dans les résultats les recalcule immédiatement. L’export télécharge un véritable PDF de 6 à 8 pages selon la durée choisie, avec configuration détaillée, budgets, bilan mensuel, graphiques et projection financière. La police DejaVu Sans est embarquée avec sa licence.
+Sept onglets couvrent la situation, les panneaux, l’onduleur, la batterie, l’autoconsommation, le tarif et la simulation. Une modification masque le bilan précédent. Le choix de la durée recalcule les résultats et le PDF utilise les paramètres du dernier calcul.
 
 Sous PowerShell, après mise à jour :
 
@@ -149,7 +155,7 @@ Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consomm
 
 Les onglets panneaux, onduleur et batterie partagent un mode de prix et un montant de kit. En mode détaillé, le total additionne panneaux, onduleur autonome, batterie activée et supports/accessoires. Un onduleur intégré est déjà inclus dans le prix de son équipement.
 
-En mode prix global, seul le kit et les supports/accessoires hors kit sont comptés. Les prix détaillés sont conservés pour revenir à ce mode, mais ne s’ajoutent pas au kit. La comparaison économique des composants est masquée faute de ventilation du devis, dans l’interface et les exports.
+Le prix global est compté une seule fois. Les équipements hors kit sont ajoutés selon les cases cochées dans les trois onglets.
 
 La durée théorique d’épuisement des cycles répète le rythme mensuel d’utilisation de la première année, sans limite liée à l’horizon financier ou à la durée des panneaux. Elle peut donc dépasser 30 ans. En l’absence de cycles utilisés, elle n’est pas estimable. Les dates de remplacement et les bilans financiers continuent à utiliser le modèle complet de vieillissement, avec arrêt de production à la fin de vie des panneaux. Il ne s’agit pas d’une prédiction de panne.
 

@@ -1,3 +1,4 @@
+import {serviceLife} from './domain/battery-health.js';
 import {batteryHealthCard} from './ui/battery-health.js';
 import {setupNumericInputs} from './ui/numeric-inputs.js';
 import {renderProduction,recordProduction,escapeText} from './ui/production-results.js';
@@ -21,7 +22,7 @@ import {fetchProduction,locationKey,pvgisLocation} from './services/pvgis.js';
 import {monthlyChart,financeChart} from './ui/charts.js';
 import {fmt,euro,energy,percent,payback} from './ui/format.js';
 
-import {renderEvidence} from './ui/evidence.js';
+import {renderEvidence,updateGuides} from './ui/evidence.js';
 renderEvidence();
 const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
@@ -56,7 +57,7 @@ function fillInputs() {
   kits.sync(state.catalogId||'custom');$('preservation').checked=state.preservation===true;
   document.querySelectorAll('[name="inverterType"]').forEach(input=>input.checked=input.value===(state.inverterType??'panels'));
   pricing.sync(state.kitCost===null?'':state.kitCost??0,state.pricingMode??'detailed',state.kitIncludes);
-  $('studyYears').value=state.studyYears??10;
+  $('studyYears').value=state.studyYears;
   state.batteryCount ||= 1;
   $('annual').value=state.annual;
   $('profile').value=state.profile;
@@ -133,24 +134,25 @@ function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
   const summary=reportSummary(state,result),horizon=r.studyYears,costs=investment(state);
   $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
-  const productionSource=state.productionSource,pvgisAnnual=productionSource?.provider==='PVGIS 5.3'?energy(sum(productionSource.monthly)*(1-state.inverterLoss))+' / an':null;
-  $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Maximum : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>'+(withBattery?'<div>'+icon('battery')+'<small>Durée de vie batterie · épuisement des cycles</small><strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></div>':'');
-
+  const life=serviceLife(state,r.batteryLifetimeMonths);
+  const productionSource=state.productionMode==='pvgis'?state.productionSource:null,pvgisAnnual=productionSource?.provider==='PVGIS 5.3'?energy(sum(productionSource.monthly)*(1-state.inverterLoss))+' / an':null;
+  $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Max : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>';
   $('battery-health').hidden=!withBattery;$('battery-health').innerHTML=batteryHealthCard(state,r);
   const gross=(t.direct+t.battery)*state.price;
+  const net=last.combined;
+  $('outcome').textContent=(state.productionMode==='manual'&&!state.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+euro(costs.total)+' et économisez environ '+euro(gross)+' d’électricité la première année. Au bout de '+horizon+' ans, '+(net>=0?'votre gain net estimé atteint '+euro(net):'il vous reste '+euro(-net)+' à amortir')+'.';
   $('metrics').innerHTML=metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
     metric('Économies d’électricité / an',euro(gross),'Première année',true)+
-    metric('Bilan net à '+horizon+' ans',euro(withBattery?last.combined:last.solar),'Achat et frais inclus');
-  $('secondary-metrics').innerHTML=(withBattery?metric('Durée de vie de la batterie — épuisement des cycles',lifetimeLabel(r.batteryLifetimeMonths),'Durée théorique au rythme d’utilisation de la première année, indépendamment de la durée des panneaux. Ne prédit pas une panne.',true):'')+
+    metric('Bilan net à '+horizon+' ans',euro(net),'Achat et frais inclus');
+  $('secondary-metrics').innerHTML=(withBattery?metric('Durée d’utilisation estimée de la batterie',life.months===null?'Non estimable':lifetimeLabel(life.months),life.reason+'. Estimation au premier des deux seuils (capacité ou cycles), sans prédiction de panne.',true):'')+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile');
   $('monthly-chart').innerHTML=monthlyChart(a.months);
-  $('finance-chart').innerHTML=financeChart(r.rows,withBattery,costs.canCompare);
-  $('finance-detail').textContent='Survolez une année du graphique pour afficher son bilan et le prix du kWh.';
+  $('finance-chart').innerHTML=financeChart(r.rows);
+  const detail=$('finance-detail');
+  detail.dataset.summary='Amortissement estimé · '+payback(r.payback.combined,horizon);
+  detail.textContent=detail.dataset.summary;
   document.querySelectorAll('.battery-legend').forEach(e=>e.hidden=!withBattery);
-  $('finance-solar-legend').hidden=!costs.canCompare;
-  $('finance-kit-legend').hidden=costs.canCompare;
-  $('finance-battery-legend').hidden=!costs.canCompare||!withBattery;
-  const portions=[['Direct',t.direct,'#d69b24'],['Via batterie',t.battery,'#7d6ac8'],['Pertes batterie',t.losses,'#d8d4e4'],['Surplus non valorisé',t.unused,'#e2e8ec']];
+  const portions=[['Direct',t.direct,'#19766b'],...(withBattery?[['Vers la batterie',t.charge,'#7d6ac8']]:[]),['Surplus non valorisé',t.unused,'#e2e8ec']];
   let offset=0;
   const bars=portions.map(([,value,color])=>{
     const width=t.production?value/t.production*100:0;
@@ -159,29 +161,28 @@ function renderResults() {
   }).join('');
   $('energy-split').innerHTML='<svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Répartition de la production solaire">'+bars+'</svg><div class="split-labels">'+
     portions.map(([label,value])=>'<div><small>'+label+'</small><strong>'+energy(value)+'</strong></div>').join('')+'</div>';
-  $('rate-summary').innerHTML='<span>Direct demandé : <strong>'+percent(state.directRate)+'</strong> · retenu : <strong>'+percent(a.directRate)+'</strong></span>'+
-    (withBattery?'<span>Vers la batterie demandé : <strong>'+percent(state.batteryRate)+'</strong> · restitué après pertes : <strong>'+percent(a.batteryRate)+'</strong></span><span><strong>'+fmt(a.cycles,1)+' cycles équivalents/an</strong> · '+fmt(a.cycles/365,2)+'/jour en moyenne</span>':'');
-  if(withBattery)$('rate-summary').insertAdjacentHTML('beforeend','<span>Durée estimée avant épuisement des cycles : <strong>'+lifetimeLabel(r.batteryLifetimeMonths,state.panelLifetimeYears)+'</strong></span>');
-  $('notices').replaceChildren(...r.notices.map(message=>{
-    const el=document.createElement('p');el.className='notice';el.textContent=message;return el;
-  }));
-  $('comparison').innerHTML='<div><h4>Panneaux seuls</h4><strong>'+euro(last.solar)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.solar,horizon)+'</p></div>'+
-    (withBattery?'<div><h4>Panneaux + batterie</h4><strong>'+euro(last.combined)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.combined,horizon)+'</p></div><div><h4>Ce que la batterie ajoute</h4><strong>'+euro(last.incremental)+'</strong><p>Gain net supplémentaire sur '+horizon+' ans</p><p>Coût de la batterie amorti : '+payback(r.payback.incremental,horizon)+'</p></div>':
-      '<div><h4>Investissement initial</h4><strong>'+euro(costs.solar)+'</strong><p>Installation complète hors batterie</p></div>');
-  if(!costs.canCompare)$('comparison').innerHTML='<div><h4>Kit complet</h4><strong>'+euro(last.combined)+'</strong><p>Bilan net sur '+horizon+' ans</p><p>Amortissement : '+payback(r.payback.combined,horizon)+'</p><p>Comparaison des composants indisponible : le prix du kit n’est pas ventilé.</p></div>';
-  $('monthly-table').innerHTML='<caption>Bilan énergétique de la première année · kWh</caption><thead><tr><th scope="col">Mois</th>'+['Consommation','Production','Direct','Via batterie','Charge batterie','Pertes','Surplus','Réseau'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
+  $('monthly-table').innerHTML='<caption>Bilan énergétique de la première année · kWh</caption><thead><tr><th scope="col">Mois</th>'+['Consommation','Production','Direct','Via batterie','Charge batterie','Pertes','Surplus','Réseau public'].map(v=>'<th scope="col">'+v+'</th>').join('')+'</tr></thead><tbody>'+
     a.months.map((m,i)=>'<tr><th scope="row">'+MONTHS[i]+'</th>'+['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>'<td>'+fmt(m[k],1)+'</td>').join('')+'</tr>').join('')+
     '<tr><th scope="row">Total</th>'+['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>'<td>'+fmt(t[k],1)+'</td>').join('')+'</tr></tbody>';
-  $('finance-table').innerHTML='<caption>Bilan financier · € courants, sans actualisation</caption><thead><tr><th scope="col">Année</th><th scope="col">Économie directe</th><th scope="col">Économie batterie</th><th scope="col">Remplacement</th><th scope="col">Cumul panneaux</th><th scope="col">Cumul avec batterie</th></tr></thead><tbody>'+
-    r.rows.map(row=>'<tr><th scope="row">'+row.year+'</th>'+['solarSaving','batterySaving','replacement','solar','combined'].map(k=>'<td>'+fmt(row[k],1)+'</td>').join('')+'</tr>').join('')+'</tbody>';
-  if(!costs.canCompare)$('finance-table').innerHTML='<caption>Bilan financier du kit · €</caption><thead><tr><th>Année</th><th>Économie directe</th><th>Économie batterie</th><th>Remplacement</th><th>Bilan cumulé du kit</th></tr></thead><tbody>'+r.rows.map(row=>'<tr><th>'+row.year+'</th>'+['solarSaving','batterySaving','replacement','combined'].map(k=>'<td>'+fmt(row[k],1)+'</td>').join('')+'</tr>').join('')+'</tbody>';
-  const source=state.productionMode==='pvgis'?'PVGIS 5.3, relevé le '+new Date(state.productionSource.retrievedAt).toLocaleDateString('fr-FR'):
+  $('finance-table').innerHTML='<caption>Bilan financier · €</caption><thead><tr><th>Année</th><th>Économies</th><th>Remplacement</th><th>Bilan cumulé</th></tr></thead><tbody>'+
+    r.rows.map(row=>'<tr><th>'+row.year+'</th><td>'+fmt(row.solarSaving+row.batterySaving,1)+'</td><td>'+fmt(row.replacement,1)+'</td><td>'+fmt(row.combined,1)+'</td></tr>').join('')+'</tbody>';
+  const source=state.productionSource?.provider==='Sans panneaux'?'Sans panneaux':state.productionMode==='pvgis'?'PVGIS 5.3, relevé le '+new Date(state.productionSource.retrievedAt).toLocaleDateString('fr-FR'):
     state.manualEdited?'Production mensuelle saisie manuellement':'Production illustrative : remplacez les valeurs avant toute décision';
-  $('assumptions').textContent=source+'. Production : '+energy(t.production)+'. Consommation : '+energy(t.consumption)+'. Prix du kWh : '+fmt(state.price,3)+' €. Évolution annuelle du tarif : '+percent(state.priceGrowth)+
-    '. Étude : '+horizon+' ans. Durée des panneaux : '+state.panelLifetimeYears+' ans. Seuil batterie : '+state.batteryLifetimeCycles+' cycles. PVGIS sans forfait de pertes (loss=0). Panneaux : baisse annuelle de '+percent(state.panelFade)+'. Onduleur : pertes de '+percent(state.inverterLoss)+' appliquées aux données PVGIS ; la saisie manuelle est déjà nette de conversion. Pertes de câbles, salissures et ombrages locaux non chiffrées séparément. Aucun revenu du surplus, recharge réseau exclue, abonnement inchangé. Taux d’usage constants pour chaque mois. La capacité sert au calcul des cycles. Si la préservation est activée, le stockage est plafonné à un parcours de la plage de charge par jour ; le taux choisi n’est pas garanti. Pertes aller-retour appliquées une seule fois. Pas de simulation horaire, ni de report saisonnier du stockage. Le modèle de vieillissement batterie réduit sa restitution cible proportionnellement à sa capacité. Le coût de remplacement est enregistré dans son année et l’amortissement est interpolé entre bilans annuels.';
+  const lines=[
+    source,
+    'Production annuelle · '+energy(t.production)+'   /   Consommation · '+energy(t.consumption),
+    'Prix du kWh · '+fmt(state.price,4)+' €   /   Évolution annuelle · '+percent(state.priceGrowth),
+    'Durée de l’étude · '+horizon+' ans   /   Durée des panneaux · '+state.panelLifetimeYears+' ans',
+    'Baisse annuelle de production · '+percent(state.panelFade)+(state.productionMode==='pvgis'?'   /   Pertes de l’onduleur · '+percent(state.inverterLoss):''),
+    ...(withBattery?['Batterie · '+fmt(state.batteryLifetimeCycles)+' cycles   /   Rendement · '+percent(state.efficiency),'Baisse annuelle de capacité · '+percent(state.batteryFade)+'   /   Remplacement · '+(state.replacementMode==='cycles'?'à épuisement des cycles':'aucun')]:[]),
+    ...r.notices
+  ];
+  $('assumptions').replaceChildren(...lines.map(line=>{const p=document.createElement('p');p.textContent=line;return p;}));
 }
 function refresh(calculate=false) {
   if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;$('simulation-empty').hidden=false;}
+  $('direct-guide').textContent='Complétez les champs pour obtenir votre repère.';
+  $('storage-guide').textContent='';
   formatNumbers();
   updateVisibility();
   refreshPreviews();
@@ -204,16 +205,14 @@ function refresh(calculate=false) {
     $('tilt-value').textContent=fmt(state.location.tilt)+'°';
     $('peak-power').textContent=fmt(state.location.panelCount*state.location.panelWatts/1000,2)+' kWc installés';
     $('consumption-total').textContent='Total simulé : '+energy(sum(state.consumption))+'/an';
-    const badge=$('source-badge');
-    badge.classList.toggle('verified',state.productionMode==='pvgis' && state.productionSource?.key===locationKey(pvgisLocation(state)));
-    badge.textContent=state.productionMode==='pvgis'?'Estimation PVGIS':state.manualEdited?'Production saisie':'Données d’exemple';
+    updateGuides(state);
     $('panel-preview').innerHTML=panelPreview(state.location.tilt,state.location.azimuth);
     $('soc-summary').textContent='Capacité accessible : '+fmt(state.capacity*(state.preservation?(state.socMax-state.socMin)/100:1),2)+' kWh sur '+fmt(state.capacity,2)+' kWh.';
     kits.sync(state.catalogId);
     renderProduction(state);
     $('save-state').textContent=saveState(state)?'':'Sauvegarde locale indisponible';
     if(state.productionMode==='pvgis' && (!state.productionSource || state.productionSource.key!==locationKey(pvgisLocation(state)))) {
-      $('production-status').textContent='Cliquez sur « Calculer la production PVGIS » pour ces paramètres.';
+      $('production-status').textContent='';
       if(calculate) return unavailable('La production doit être calculée pour les paramètres actuels.');
       return true;
     }
@@ -231,6 +230,10 @@ function refresh(calculate=false) {
 $('finance-chart').addEventListener('pointerdown',event=>event.target.closest('.year-hit')?.focus());
 $('finance-chart').addEventListener('pointerover',event=>showFinanceTip(event));
 $('finance-chart').addEventListener('focusin',event=>showFinanceTip(event));
+$('finance-chart').addEventListener('pointerleave',()=>{
+  if($('finance-chart').contains(document.activeElement))return;
+  const detail=$('finance-detail');detail.textContent=detail.dataset.summary;
+});
 function showFinanceTip(event){const hit=event.target.closest('.year-hit');if(hit)$('finance-detail').textContent=hit.getAttribute('aria-label');}
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('input',event=>{
@@ -280,7 +283,7 @@ $('reset').addEventListener('click',()=>{
 $('export').addEventListener('click',()=>{
   if(!result) return;
   const q=value=>'"'+String(value).replaceAll('"','""')+'"';
-  const rows=[['Pingouin Solaire — estimation mensuelle, sans simulation horaire'],
+  const rows=[['Comme un pingouin au soleil — estimation mensuelle, sans simulation horaire'],
     ['Source',state.productionMode==='pvgis'?'PVGIS 5.3':state.manualEdited?'Saisie manuelle':'EXEMPLE'],
     ['Taux direct demandé',state.directRate],['Part envoyée à la batterie demandée',state.batteryEnabled?state.batteryRate:0],
     ['Mode de prix',state.pricingMode],['Investissement total EUR',investment(state).total],['Capacité accessible kWh',result.firstYear.effectiveCapacity],['Préservation batterie',state.preservation?state.socMin+'–'+state.socMax+' %':'désactivée'],['Rendement batterie',state.efficiency],['Prix kWh EUR',state.price],
@@ -300,7 +303,11 @@ $('calculate').addEventListener('click',async()=>{
   $('calculate').disabled=true;$('calculate').textContent='Calcul en cours…';
   try{
     if(state.productionMode==='pvgis' && state.productionSource?.key!==locationKey(pvgisLocation(state))){
-      if(!await updateProduction()) return;
+      if(!await updateProduction()){
+        $('validation').hidden=false;
+        $('validation').textContent=$('production-status').textContent||'Vérifiez les paramètres de production.';
+        return;
+      }
     }
     if(refresh(true)) {trackUsage('simulation');tabs.reveal($('simulation-results'));$('simulation-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}
   }finally{$('calculate').disabled=false;$('calculate').textContent='Lancer la simulation';}

@@ -1,4 +1,5 @@
 /** Optional map adapter. Form inputs remain usable if Leaflet or tiles fail. */
+import {DEFAULT_STATE} from '../data/defaults.js';
 export function setupLocationMap({container,status,latInput,lonInput,centerButton}) {
   let map=null,marker=null;
   const read=()=>({lat:latInput.valueAsNumber,lon:lonInput.valueAsNumber});
@@ -22,7 +23,7 @@ export function setupLocationMap({container,status,latInput,lonInput,centerButto
   import('../vendor/leaflet/leaflet.js').then(L=>{
     const p=read();
     map=L.map(container,{scrollWheelZoom:false,worldCopyJump:true,minZoom:2,maxZoom:19});
-    map.setView(valid(p)?[p.lat,p.lon]:[46.6,4.3],8);
+    map.setView(valid(p)?[p.lat,p.lon]:[DEFAULT_STATE.location.lat,DEFAULT_STATE.location.lon],11);
     const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
       maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);

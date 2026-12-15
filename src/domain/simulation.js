@@ -42,7 +42,7 @@ export function validateConfig(c) {
   number(c.batteryFade,'Dégradation batterie',0,0.2);
   number(c.priceGrowth,'Évolution du tarif',-0.2,0.2);
   if(!['none','cycles'].includes(c.replacementMode??'none'))throw new RangeError('Remplacement invalide');
-  if(![10,20,30].includes(c.studyYears??10)) throw new RangeError('Durée d’étude invalide');
+  if(![10,20,30].includes(c.studyYears??30)) throw new RangeError('Durée d’étude invalide');
   number(c.panelLifetimeYears??30,'Durée de vie des panneaux',1,60);
   if(!Number.isInteger(c.panelLifetimeYears??30)) throw new RangeError('Durée entière nécessaire');
   number(c.batteryLifetimeCycles??6000,'Durée de vie batterie',1,100000);
@@ -94,7 +94,7 @@ function crossing(rows,key) {
 }
 export function simulate(config) {
   const c=validateConfig(config);
-  const studyYears=c.studyYears??10,ledger=newLedger(),years=[];
+  const studyYears=c.studyYears??30,ledger=newLedger(),years=[];
   const costs=investment(c);
   const rows=[{year:0,solar:-costs.solar,combined:-costs.total,
     incremental:-costs.battery,solarSaving:0,batterySaving:0,netSolar:0,netCombined:0,replacement:0,price:c.price}];
