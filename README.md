@@ -4,9 +4,9 @@ Version 0.3 d’un simulateur pédagogique, avec deux taux choisis par l’utili
 
 ## Réglages initiaux
 
-Modifiez [src/data/defaults.js](src/data/defaults.js) pour les nouveaux projets. Les scénarios déjà enregistrés dans le navigateur gardent leurs valeurs jusqu’à réinitialisation. PVGIS est sélectionné par défaut. La carte démarre à Joze sans sélectionner de commune. Prix initial de 0,2001 €/kWh TTC (Tarif Bleu Base 6 kVA au 1er août 2026), hausse annuelle hypothétique de 3 %, étude sur 30 ans.
+Modifiez [src/data/defaults.js](src/data/defaults.js) pour les nouveaux projets. Les scénarios déjà enregistrés dans le navigateur gardent leurs valeurs jusqu’à réinitialisation. PVGIS est sélectionné par défaut. La carte démarre à Joze sans sélectionner de commune. Prix initial de 0,2001 €/kWh TTC (Tarif Bleu Base 6 kVA au 1er août 2026), hausse annuelle hypothétique de 3 %, durée d’étude automatique.
 
-Le bilan présente le coût complet. La durée d’utilisation indicative de la batterie retient le premier seuil atteint entre le budget de cycles au rythme initial et 70 % de capacité restante. Seul le remplacement sur cycles, si activé, déclenche une dépense.
+En mode automatique, l’étude couvre la durée retenue pour la batterie (15 années complètes par défaut), ou 30 ans sans batterie. Les anciens scénarios de 30 ans adoptent ce mode. Les études de 10 et 20 ans gardent leur durée. L’ancienne option de remplacement par cycles devient un remplacement selon la durée, au même prix.
 
 ## Démarrer
 
@@ -36,7 +36,7 @@ Le serveur écoute sur 127.0.0.1 par défaut. Pour un hébergement derrière un 
 - Batterie facultative : capacité utilisable, rendement aller-retour, coût, vieillissement simplifié.
 - Conservation des flux mensuels, surplus non rémunéré, plafonnement par les besoins.
 - Bilan cumulé de l’installation complète et estimation du délai d’amortissement.
-- Projection sur 10, 20 ou 30 ans, réglable dans les résultats : prix du kWh, dégradation, remplacement au seuil de cycles facultatif.
+- Projection automatique ou manuelle sur 10, 15, 20 ou 30 ans, avec vieillissement et remplacement facultatif.
 - Graphiques SVG, tableaux accessibles, export CSV des résultats, sauvegarde locale versionnée.
 - Kits EcoFlow STREAM par marque, prix et capacité annoncée, avec configuration libre.
 - Tests du domaine et validation des paramètres PVGIS.
@@ -95,7 +95,7 @@ Les préconfigurations conservent les prix déjà saisis : renseignez les prix d
 
 ## Catalogue et affiliation
 
-Éditer **[src/data/products.js](src/data/products.js)** : données uniquement, une entrée par kit, identifiant stable, caractéristiques, source et date de vérification. La logique de préremplissage est séparée dans `src/data/catalog.js`. `cycles` préremplit la durée de vie modifiable de la batterie. `capacity` est la capacité totale utilisable en kWh, pas la capacité nominale.
+Éditer **[src/data/products.js](src/data/products.js)** : données uniquement, une entrée par kit, identifiant stable, caractéristiques, source et date de vérification. La logique de préremplissage est séparée dans `src/data/catalog.js`. `cycles` préremplit le repère du fabricant. `capacity` indique la capacité nominale avant préservation.
 
 Pour monétiser un kit, remplir son `affiliateUrl` avec le lien fourni par votre programme partenaire. Exemple de propriété à ajouter dans une entrée :
 
@@ -107,7 +107,7 @@ Ne pas utiliser cette URL d’illustration : coller votre véritable lien. Une v
 
 ## Durées et sources
 
-Les cycles de batterie sont cumulés ; sa contribution cesse au seuil choisi, jusqu’au remplacement programmé éventuel. La production cesse à la durée de vie des panneaux. Ce sont des conventions économiques explicites, pas des prédictions de panne. Aucun remplacement n’est ajouté automatiquement.
+Les cycles restent indicatifs. À la fin de la durée choisie, la batterie cesse de fournir de l’énergie. Si le renouvellement est activé, chaque nouvelle batterie est facturée la première année où elle sert. Les panneaux continuent à produire jusqu’à la fin de leur propre durée de fonctionnement.
 
 Sources et limites de leurs chiffres : [docs/SOURCES.md](docs/SOURCES.md). Les références réutilisables sont dans `src/data/evidence.js`, leur présentation dans `src/ui/evidence.js`.
 
@@ -148,7 +148,7 @@ PVGIS public n’annonce pas de formule payante à quota augmenté ni de SLA com
 
 ### Repères et renouvellement
 
-Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Aucun entretien annuel ; batterie renouvelable à son seuil de cycles selon la convention mensuelle documentée dans `docs/MODEL.md`. Les repères sont accessibles par les boutons « Aidez-moi » à côté des champs.
+Encarts bleus partagés pour les aides au choix, avec sources EDF / JRC. Consommations de foyers présentées comme exemples dépendant du logement et du chauffage, pas comme moyennes nationales. Aucun entretien annuel ; batterie renouvelable selon la durée de fonctionnement documentée dans `docs/MODEL.md`. Les repères sont accessibles par les boutons « Aidez-moi » à côté des champs.
 
 
 ### Prix des équipements et du kit
@@ -157,7 +157,7 @@ Les onglets panneaux, onduleur et batterie partagent un mode de prix et un monta
 
 Le prix global est compté une seule fois. Les équipements hors kit sont ajoutés selon les cases cochées dans les trois onglets.
 
-La durée théorique d’épuisement des cycles répète le rythme mensuel d’utilisation de la première année, sans limite liée à l’horizon financier ou à la durée des panneaux. Elle peut donc dépasser 30 ans. En l’absence de cycles utilisés, elle n’est pas estimable. Les dates de remplacement et les bilans financiers continuent à utiliser le modèle complet de vieillissement, avec arrêt de production à la fin de vie des panneaux. Il ne s’agit pas d’une prédiction de panne.
+L’aide propose 10, 15 ou 20 ans de fonctionnement. La durée peut être saisie librement en années entières entre 1 et 60. Une durée de 15 ans inclut toute l’année 15. Le premier renouvellement éventuel est facturé au plus tôt en année 16.
 
 ## Tableau de bord et cache (décembre 2026)
 
@@ -180,6 +180,6 @@ Les pertes de câbles, salissures et ombrages locaux ne sont pas quantifiées s�
 
 Les taux choisis séparent désormais consommation directe et énergie envoyée à la batterie, sans déduire les pertes sur le curseur. Les résultats et exports présentent les kWh restitués après rendement. Le scénario de départ est 30 % directs + 40 % vers le stockage ; les anciens réglages sont migrés pour conserver leur bilan.
 
-Les aides s’appuient sur le JRC et HTW Berlin, avec exemples conditionnels, dimensionnement et cycles équivalents. Le bilan comporte la capacité de la batterie initiale après 5, 10, 15, 20 et 30 ans, distincte de l’arrêt au seuil de cycles et des remplacements.
+Les aides s’appuient sur le JRC et HTW Berlin. Le bilan présente la capacité restante et les cycles cumulés de la première batterie à la fin de la durée choisie.
 
 Les listes de kits utilisent des groupes par `brand` dans `src/data/products.js`. Une nouvelle marque crée automatiquement son groupe dans les trois onglets. Configuration libre reste en tête.

@@ -215,3 +215,7 @@ input[data-numeric]:not(.unit-input>input){width:100%;min-height:44px;padding:11
  .flow-arrow{font-size:1.1rem}
  #help-directRate table{min-width:480px}
 }
+
+.duration-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.duration-options button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+.study-control select{min-width:145px}

@@ -1,4 +1,4 @@
-import {serviceLife} from './domain/battery-health.js';
+import {automaticYears} from './domain/battery-health.js';
 import {batteryHealthCard} from './ui/battery-health.js';
 import {setupNumericInputs} from './ui/numeric-inputs.js';
 import {renderProduction,recordProduction,escapeText} from './ui/production-results.js';
@@ -6,7 +6,7 @@ import {trackUsage} from './services/usage.js';
 import {icon,summaryUseBar,selfUseDiagram} from './ui/diagrams.js';
 import {panelPreview} from './ui/panel-preview.js';
 import {setupKits} from './ui/kits.js';
-import {lifetimeLabel} from './domain/lifetime.js';
+import {yearLabel} from './domain/lifetime.js';
 import {investment} from './domain/costs.js';
 import {setupPricing,syncBudgetVisibility,includedComponents} from './ui/pricing.js';
 import {setupCitySearch} from './ui/city-search.js';
@@ -27,7 +27,7 @@ renderEvidence();
 const $=id=>document.getElementById(id);
 let state=loadState(),result=null,requestController=null,snapshot=null;
 const tabs=setupTabs();
-const numericFields=['panelLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost','replacementCost'];
+const numericFields=['panelLifetimeYears','batteryLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost','replacementCost'];
 const percentFields=['directRate','batteryRate','efficiency','batteryFade','priceGrowth','panelFade','inverterLoss'];
 const locationFields=['lat','lon','tilt','azimuth','panelCount','panelWatts'];
 const form=$('project-form');
@@ -35,6 +35,12 @@ form.querySelectorAll('.help-button').forEach(button=>button.addEventListener('c
   const content=$(button.getAttribute('aria-controls')),expanded=button.getAttribute('aria-expanded')==='true';
   button.setAttribute('aria-expanded',String(!expanded));content.hidden=expanded;
 }));
+for(const button of form.querySelectorAll('[data-duration]')){
+  button.addEventListener('click',()=>{
+    $('batteryLifetimeYears').value=button.dataset.duration;
+    $('batteryLifetimeYears').dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
 const pricing=setupPricing(form,values=>Object.assign(state,values));
 let locationMap=null;
 const kits=setupKits(form,id=>{state=applyPreset(state,id);fillInputs();refresh();});
@@ -91,8 +97,8 @@ function updateVisibility() {
   $('soc-fields').hidden=!$('preservation').checked;
   $('socMax').setCustomValidity(enabled&&$('preservation').checked&&$('socMin').valueAsNumber>=$('socMax').valueAsNumber?'La charge maximale doit dépasser la charge minimale.':'');
   for(const key of ['socMin','socMax'])$(key).disabled=!enabled||!$('preservation').checked;
-  for(const key of ['batteryLifetimeCycles','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
-  $('replacementCost').disabled=!enabled||$('replacementMode').value!=='cycles';
+  for(const key of ['batteryLifetimeYears','batteryLifetimeCycles','batteryRate','capacity','efficiency','batteryCost','batteryFade','replacementMode','replacementCost']) $(key).disabled=!enabled;
+  $('replacementCost').disabled=!enabled||$('replacementMode').value!=='duration';
   $('replacement-cost-fields').hidden=$('replacementCost').disabled;
   syncBudgetVisibility(form,state.pricingMode,state.kitIncludes);
   const included=includedComponents(state);
@@ -133,18 +139,19 @@ function metric(label,value,detail,featured=false) {
 function renderResults() {
   const r=result,a=r.firstYear,t=a.totals,last=r.rows.at(-1),withBattery=state.batteryEnabled;
   const summary=reportSummary(state,result),horizon=r.studyYears,costs=investment(state);
-  $('finance-title').textContent='Rentabilité sur '+horizon+' ans';$('horizon-unit').textContent=horizon+' ans';
-  const life=serviceLife(state,r.batteryLifetimeMonths);
+  $('finance-title').textContent='Rentabilité sur '+yearLabel(horizon);$('horizon-unit').textContent=yearLabel(horizon);
+  const life=r.firstBattery;
+  $('studyYears').querySelector('[value="auto"]').textContent='Auto · '+yearLabel(automaticYears(state));
   const productionSource=state.productionMode==='pvgis'?state.productionSource:null,pvgisAnnual=productionSource?.provider==='PVGIS 5.3'?energy(sum(productionSource.monthly)*(1-state.inverterLoss))+' / an':null;
   $('scenario-summary').innerHTML='<div>'+icon('city')+'<small>Commune</small><strong>'+escapeText(state.city?.name||'Non renseignée')+'</strong></div><div>'+icon('money')+'<small>Investissement total</small><strong>'+euro(costs.total)+'</strong></div><div>'+icon('energy')+'<small>Consommation annuelle</small><strong>'+energy(summary.annualConsumption)+'/an</strong></div><div>'+icon('panels')+'<small>Panneaux solaires</small><strong>'+fmt(summary.peakWatts)+' Wc</strong>'+(pvgisAnnual?'<small>(Production Max : '+pvgisAnnual+')</small>':'')+'</div><div>'+icon('battery')+'<small>Stockage brut</small><strong>'+(withBattery?fmt(state.capacity,2)+' kWh':'Sans batterie')+'</strong>'+(withBattery&&state.preservation?'<small>Utilisable : '+fmt(summary.capacity,2)+' kWh</small>':'')+'</div><div>'+summaryUseBar(a.directRate,a.batteryRate)+'<small>Autoconsommation utile</small><strong>'+percent(summary.actualRate)+'</strong><small>Direct '+percent(a.directRate)+' · batterie '+percent(a.batteryRate)+'</small></div>';
   $('battery-health').hidden=!withBattery;$('battery-health').innerHTML=batteryHealthCard(state,r);
   const gross=(t.direct+t.battery)*state.price;
   const net=last.combined;
-  $('outcome').textContent=(state.productionMode==='manual'&&!state.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+euro(costs.total)+' et économisez environ '+euro(gross)+' d’électricité la première année. Au bout de '+horizon+' ans, '+(net>=0?'votre gain net estimé atteint '+euro(net):'il vous reste '+euro(-net)+' à amortir')+'.';
+  $('outcome').textContent=(state.productionMode==='manual'&&!state.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+euro(costs.total)+' et économisez environ '+euro(gross)+' d’électricité la première année. Au bout de '+yearLabel(horizon)+', '+(net>=0?'votre gain net estimé atteint '+euro(net):'il vous reste '+euro(-net)+' à amortir')+'.';
   $('metrics').innerHTML=metric('Investissement total',euro(costs.total),withBattery?'Installation + batterie, TTC':'Installation, TTC')+
     metric('Économies d’électricité / an',euro(gross),'Première année')+
-    metric('Bilan net à '+horizon+' ans',euro(net),'Achat et frais inclus',net>=0);
-  $('secondary-metrics').innerHTML=(withBattery?metric('Premier seuil de vieillissement de la batterie',life.months===null?'Non estimable':lifetimeLabel(life.months),life.reason+'. Le premier des deux seuils (70 % de capacité ou cycles annoncés) sert de repère. La batterie peut encore fonctionner.',true):'')+
+    metric('Bilan net à '+yearLabel(horizon),euro(net),'Achat et frais inclus',net>=0);
+  $('secondary-metrics').innerHTML=(withBattery?metric('Durée de fonctionnement retenue',yearLabel(life.elapsedYears),'Capacité estimée à cette échéance · '+fmt(life.capacity,2)+' kWh sur '+fmt(state.capacity,2)+' kWh au départ',true):'')+
     metric('Besoins couverts',percent(a.autonomy),energy(a.useful)+' de solaire utile');
   $('monthly-chart').innerHTML=monthlyChart(a.months);
   $('finance-chart').innerHTML=financeChart(r.rows);
@@ -172,9 +179,9 @@ function renderResults() {
     source,
     'Production annuelle · '+energy(t.production)+'   /   Consommation · '+energy(t.consumption),
     'Prix du kWh · '+fmt(state.price,4)+' €   /   Évolution annuelle · '+percent(state.priceGrowth),
-    'Durée de l’étude · '+horizon+' ans   /   Durée des panneaux · '+state.panelLifetimeYears+' ans',
+    'Durée de l’étude · '+yearLabel(horizon)+'   /   Durée des panneaux · '+state.panelLifetimeYears+' ans',
     'Baisse annuelle de production · '+percent(state.panelFade)+(state.productionMode==='pvgis'?'   /   Pertes de l’onduleur · '+percent(state.inverterLoss):''),
-    ...(withBattery?['Batterie · '+fmt(state.batteryLifetimeCycles)+' cycles   /   Rendement · '+percent(state.efficiency),'Baisse annuelle de capacité · '+percent(state.batteryFade)+'   /   Remplacement · '+(state.replacementMode==='cycles'?'à épuisement des cycles':'aucun')]:[]),
+    ...(withBattery?['Batterie · '+fmt(state.batteryLifetimeCycles)+' cycles   /   Rendement · '+percent(state.efficiency),'Baisse annuelle de capacité · '+percent(state.batteryFade)+'   /   Remplacement · '+(state.replacementMode==='duration'?'après '+yearLabel(state.batteryLifetimeYears):'aucun')]:[]),
     ...r.notices
   ];
   $('assumptions').replaceChildren(...lines.map(line=>{const p=document.createElement('p');p.textContent=line;return p;}));
@@ -185,6 +192,9 @@ function refresh(calculate=false) {
   $('storage-guide').textContent='';
   formatNumbers();
   updateVisibility();
+  for(const button of form.querySelectorAll('[data-duration]')){
+    button.setAttribute('aria-pressed',String(Number(button.dataset.duration)===$('batteryLifetimeYears').valueAsNumber));
+  }
   refreshPreviews();
   try {
     const invalid=[...form.querySelectorAll('input,select')].find(el=>!el.disabled&&!el.checkValidity());
@@ -286,6 +296,11 @@ $('export').addEventListener('click',()=>{
   const rows=[['Comme un pingouin au soleil — estimation mensuelle, sans simulation horaire'],
     ['Source',state.productionMode==='pvgis'?'PVGIS 5.3':state.manualEdited?'Saisie manuelle':'EXEMPLE'],
     ['Taux direct demandé',state.directRate],['Part envoyée à la batterie demandée',state.batteryEnabled?state.batteryRate:0],
+    ['Durée d’étude (ans)',result.studyYears],
+    ...(result.firstBattery?[
+      ['Durée de fonctionnement batterie (ans)',result.firstBattery.elapsedYears],
+      ['Capacité finale de la première batterie (kWh)',result.firstBattery.capacity.toFixed(2).replace('.',',')],
+      ['Cycles estimés sur cette durée',Math.round(result.firstBattery.cycles)],['Cycles constructeur',state.batteryLifetimeCycles]]:[]),
     ['Mode de prix',state.pricingMode],['Investissement total EUR',investment(state).total],['Capacité accessible kWh',result.firstYear.effectiveCapacity],['Préservation batterie',state.preservation?state.socMin+'–'+state.socMax+' %':'désactivée'],['Rendement batterie',state.efficiency],['Prix kWh EUR',state.price],
     ['Mois','Consommation kWh','Production kWh','Direct kWh','Batterie utile kWh','Charge kWh','Pertes kWh','Surplus kWh','Réseau kWh'],
     ...result.firstYear.months.map((m,i)=>[MONTHS[i],...['consumption','production','direct','battery','charge','losses','unused','grid'].map(k=>m[k].toFixed(2).replace('.',','))]),
@@ -324,7 +339,7 @@ $('download-pdf').addEventListener('click',async()=>{
     $('pdf-status').textContent='PDF téléchargé.';
   }catch(error){$('pdf-status').textContent=error.message;}finally{$('download-pdf').disabled=false;}
 });
-$('studyYears').addEventListener('change',()=>{state.studyYears=Number($('studyYears').value);$('pdf-status').textContent='';refresh(true);});
+$('studyYears').addEventListener('change',()=>{state.studyYears=$('studyYears').value==='auto'?'auto':Number($('studyYears').value);$('pdf-status').textContent='';refresh(true);});
 fillInputs();refresh();
 
 locationMap=setupLocationMap({container:$('location-map'),status:$('map-status'),latInput:$('lat'),lonInput:$('lon'),centerButton:$('center-location')});

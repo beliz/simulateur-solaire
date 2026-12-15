@@ -18,7 +18,7 @@ Pour P production et C consommation :
 direct = min(P × a, C)
 surplus = P - direct
 besoin = C - direct
-batterie = min(P × b × facteurVieillissementBatterie × eta, besoin, surplus × eta, cyclesRestants × capacitéEffective)
+batterie = min(P × b × facteurVieillissementBatterie × eta, besoin, surplus × eta, plafond de préservation si activé)
 charge = batterie / eta
 pertes = charge - batterie
 surplusNonValorisé = surplus - charge
@@ -40,7 +40,7 @@ Le slider batterie est borné à 1-a, sans dépendre du rendement. Le moteur con
 
 Cycles complets équivalents = énergie annuelle restituée / capacité utilisable restituable. C’est un indicateur de sollicitation exigée, pas une validation de faisabilité. Un avertissement apparaît au-delà de 365 cycles/an ; ce seuil n’est pas une limite physique universelle.
 
-Aucun état de charge ni limite de puissance n’est simulé. Aucun stockage saisonnier. Pas de capacité déduite du nombre de cycles. Le seuil choisi de cycles est une convention de retrait économique : une spécification constructeur à 70 % ou 80 % de capacité restante n’est pas une date de panne.
+Les cycles annoncés par le fabricant servent de repère. Ils ne modifient ni les flux ni le calendrier des achats. Le modèle ne simule ni état de charge horaire, ni transfert entre les saisons.
 
 Le vieillissement simplifié réduit à la fois capacité et restitution cible. Un remplacement restaure le facteur batterie à 1 ; le vieillissement reprend aux anniversaires du modèle annuel. Son coût est comptabilisé dans son année. Les paramètres d’origine sont repris.
 
@@ -66,10 +66,10 @@ Les valeurs par défaut sont illustratives. En mode manuel, aucun rendement géo
 
 ## Horizon et durées de vie (v0.4)
 
-- `studyYears` : 10, 20 ou 30. Le changement dans les résultats recalcule graphiques, tableaux, point d’amortissement et données du PDF. Les séries énergétiques affichées restent celles de la première année.
+- `studyYears` accepte `auto` (par défaut), 10, 15, 20 ou 30. En automatique, le moteur simule les années complètes de fonctionnement de la batterie ou 30 ans si elle est désactivée.
 - `panelLifetimeYears` : entier entre 1 et 60, 30 par défaut. Production nulle à partir de l’année suivante ; aucun remplacement automatique, ni valeur résiduelle.
-- `batteryLifetimeCycles` : entre 1 et 100 000, 6 000 par défaut. Cycles équivalents cumulés mois par mois = énergie utile / capacité utilisable effective de l’année. Un dernier mois peut n’utiliser que le reliquat. Les sorties sont ensuite nulles jusqu’à un remplacement.
-- `replacementMode` : `none` (aucun renouvellement) ou `cycles`. Au seuil, la restitution est plafonnée au reliquat pour le mois. En mode `cycles`, renouvellement au prochain mois avec production, surplus et besoin de stockage. Chaque achat remet âge et compteur de cycles à zéro, et coûte `replacementCost`. Plusieurs achats sont possibles sur la durée, y compris dans une année. Aucun achat en fin d’étude ni après la fin des panneaux si aucun usage ultérieur n’est simulé. Convention mensuelle conservatrice, pas calendrier physique de panne.
+- `batteryLifetimeYears` accepte de 1 à 60 années entières (15 par défaut). Le dernier mois de la dernière année est entièrement inclus. `batteryLifetimeCycles` indique les cycles constructeur pour comparaison avec le cumul des décharges équivalentes.
+- `replacementMode` accepte `none` ou `duration`. Après la durée retenue, la batterie cesse de contribuer. En mode `duration`, une nouvelle batterie est facturée au début de la première année suivante présentant un besoin de stockage et un surplus solaire. Sa capacité et ses cycles repartent de leur valeur initiale. Aucun achat au-delà de l’étude.
 - La diminution annuelle de capacité est indépendante du budget de cycles. Cette approximation ne reproduit pas les courbes électrochimiques et ne déduit pas une durée calendaire du seul nombre de cycles.
 - L’année 1 sert de référence : la production de l’année 30 est multipliée par (1-d)^29. La phrase « après 30 ans révolus » utilise (1-d)^30.
 - Les anciens scénarios sauvegardés reçoivent les nouveaux paramètres par fusion avec les valeurs par défaut.
@@ -91,11 +91,11 @@ Le stockage applique ensuite son rendement aller-retour (85 % par défaut) uniqu
 
 Les aides de l’interface citent les sources JRC, SMA, Enphase et NREL/NLR. Les anciens résultats PVGIS sont invalidés lors de la migration pour éviter de leur appliquer deux fois les pertes système. Les réglages de batterie déjà enregistrés sont conservés.
 
-## Indicateur de durée théorique des cycles
+## Projection de la première batterie
 
-L’indicateur affiché en années et mois répète les cycles mensuels de la première année sans plafonner le calcul à la durée de vie des panneaux ou à l’horizon financier. La consommation de cycles de référence est calculée sans retrait prématuré de la batterie. À 24 cycles/an, un budget de 1 080 cycles donne ainsi 45 ans. Sans utilisation de batterie, la durée n’est pas estimable.
+Les cycles de la première batterie sont cumulés à partir des flux mensuels jusqu’à la fin de sa durée de fonctionnement, même si le bilan financier est plus court. Cette projection complémentaire ne change pas les dépenses de la période étudiée.
 
-Cette projection à usage constant ne modifie pas les retraits ou achats simulés dans les flux financiers : ceux-ci conservent le vieillissement annuel et l’arrêt de production des panneaux.
+Le calcul de capacité reste indépendant des cycles annoncés et tient compte du vieillissement annuel.
 
 ## Répartition avant pertes du stockage (version 2)
 
@@ -103,4 +103,4 @@ Les curseurs représentent une répartition choisie : part directe et part envoy
 
 Les anciennes sauvegardes sans `selfUseRateVersion: 2` sont migrées en divisant leur ancien taux utile batterie par le rendement, dans la limite de 1 − taux direct. Cela préserve le scénario énergétique précédent. Les nouvelles configurations proposent 30 % en direct et 40 % vers le stockage : un scénario de départ, pas une moyenne nationale.
 
-Le bloc vieillissement projette la capacité de la batterie initiale après un nombre d’années révolues (`capacité × (1 − baisse)^années`), sans remplacement ni arrêt pour panne. Il se distingue de la capacité utilisée pendant chaque année financière (année 1 non dégradée). Les cycles affichés sont ceux de la première année.
+Le bloc vieillissement projette la capacité de la batterie initiale après un nombre d’années révolues (`capacité × (1 − baisse)^années`), sans remplacement ni arrêt pour panne. Il se distingue de la capacité utilisée pendant chaque année financière (année 1 non dégradée). Le bilan affiche les cycles de la première année et leur cumul sur la durée retenue.

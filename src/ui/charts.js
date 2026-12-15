@@ -1,3 +1,4 @@
+import {studyTicks} from '../domain/lifetime.js';
 import {MONTHS} from '../domain/simulation.js';
 import {fmt,energy,euro} from './format.js';
 const W=760,H=270,L=55,R=16,T=18,B=40;
@@ -39,7 +40,7 @@ export function financeChart(rows) {
   const min=Math.min(0,...values)*1.12,max=Math.max(1,...values)*1.12;
   const {svg:axis,y}=axes(max,min,true);
   let svg=axis;
-  for(let i=0;i<=10;i++) svg+='<text x="'+(L+(W-L-R)*i/10)+'" y="'+(H-13)+'" text-anchor="middle">'+(i*horizon/10)+'</text>';
+  for(const tick of studyTicks(horizon)) svg+='<text x="'+(L+(W-L-R)*tick/horizon)+'" y="'+(H-13)+'" text-anchor="middle">'+tick+'</text>';
   const step=(W-L-R)/horizon;
   const points=rows.map(r=>(L+step*r.year)+','+y(r.combined)).join(' ');
   svg+='<polyline points="'+points+'" fill="none" stroke="#19766b" stroke-width="3" stroke-linejoin="round"/>';

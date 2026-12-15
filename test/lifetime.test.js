@@ -19,23 +19,30 @@ test('Les panneaux cessent de produire après la durée choisie',()=>{
   assert.ok(r.years[11].totals.production>0);near(r.years[12].totals.production,0);
   near(r.years[12].totals.grid,r.years[12].totals.consumption);
 });
-test('Seuil atteint : arrêt sans renouvellement, renouvellements répétés sinon',()=>{
-  const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),
-    batteryLifetimeCycles:5,capacity:1,batteryFade:0,degradation:0,batteryRate:0.2,studyYears:30,replacementCost:123};
-  const stopped=simulate(c);
-  near(stopped.years[0].totals.battery,5);near(stopped.years[1].totals.battery,0);
-  const r=simulate({...c,replacementMode:'cycles'});
-  near(r.years[0].totals.battery,60);near(r.years[1].totals.battery,60);
-  near(r.years[0].cycles,60);near(r.rows[1].replacement,11*123);near(r.rows[2].replacement,12*123);
-  assert.deepEqual(calculateYear({...c,replacementMode:'cycles'},3),r.years[2]);
+test('La batterie fournit la dernière année entière et les cycles ne déclenchent aucun achat',()=>{
+ const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),
+   batteryLifetimeYears:10,batteryLifetimeCycles:5,capacity:1,batteryFade:.025,batteryRate:.2,studyYears:30,replacementCost:123};
+ const stopped=simulate(c);
+ assert.ok(stopped.years[9].months.every(m=>m.battery>0));
+ assert.ok(stopped.firstBattery.cycles>5);
+ assert.equal(stopped.years[10].totals.battery,0);
+ assert.ok(stopped.years[10].totals.direct>0);
+ const r=simulate({...c,replacementMode:'duration'});
+ assert.deepEqual(r.rows.filter(row=>row.replacement).map(row=>row.year),[11,21]);
+ assert.equal(r.rows[11].replacement,123);
+ assert.equal(r.years[10].effectiveCapacity,c.capacity);
+ near(r.years[10].cumulativeCycles,r.years[10].cycles);
+ assert.deepEqual(calculateYear({...c,replacementMode:'duration'},11),r.years[10]);
+ assert.deepEqual(r.rows,simulate({...c,replacementMode:'duration',batteryLifetimeCycles:100000}).rows);
 });
-test('Aucun achat après la fin des panneaux, sans batterie ou sans besoin de recharge',()=>{
-  const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),batteryLifetimeCycles:1,capacity:1,replacementMode:'cycles',panelLifetimeYears:1};
-  const r=simulate(c);assert.ok(r.rows[1].replacement>0);assert.ok(r.rows.slice(2).every(y=>y.replacement===0));
-  for(const patch of [{batteryEnabled:false},{batteryRate:0},{consumption:Array(12).fill(0)}])assert.ok(simulate({...c,...patch}).rows.every(y=>y.replacement===0));
+test('Aucun achat en fin d’étude, après la fin des panneaux ou sans besoin de stockage',()=>{
+ const c={...freshState(),replacementMode:'duration',batteryLifetimeYears:15,studyYears:30};
+ assert.ok(simulate(c).rows[16].replacement>0);
+ for(const patch of [{studyYears:'auto'},{panelLifetimeYears:15},{batteryEnabled:false},{batteryRate:0},{consumption:Array(12).fill(0)}])
+  assert.ok(simulate({...c,...patch}).rows.every(y=>y.replacement===0));
 });
 test('Conservation de tous les flux sur 30 ans avec fin de vie et remplacement',()=>{
-  const r=simulate({...freshState(),studyYears:30,panelLifetimeYears:25,batteryLifetimeCycles:400,replacementMode:'cycles'});
+  const r=simulate({...freshState(),studyYears:30,panelLifetimeYears:25,batteryLifetimeCycles:400,replacementMode:'duration'});
   for(const y of r.years)for(const m of y.months){
     near(m.production,m.direct+m.battery+m.losses+m.unused);
     near(m.consumption,m.direct+m.battery+m.grid);
@@ -43,9 +50,9 @@ test('Conservation de tous les flux sur 30 ans avec fin de vie et remplacement',
   }
 });
 test('Seuil non atteint : aucun achat et refus des durées invalides',()=>{
-  const r=simulate({...freshState(),studyYears:10,replacementMode:'cycles',batteryLifetimeCycles:100000});
+  const r=simulate({...freshState(),studyYears:10,replacementMode:'duration',batteryLifetimeCycles:100000});
   assert.ok(r.rows.every(v=>v.replacement===0));
-  for(const patch of [{studyYears:15},{panelLifetimeYears:0},{panelLifetimeYears:2.5},{batteryLifetimeCycles:0},{replacementMode:'year'}])
+  for(const patch of [{studyYears:15.5},{batteryLifetimeYears:0},{batteryLifetimeYears:15.5},{batteryLifetimeYears:61},{panelLifetimeYears:0},{panelLifetimeYears:2.5},{batteryLifetimeCycles:0},{replacementMode:'year'}])
     assert.throws(()=>simulate({...freshState(),...patch}));
 });
 test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
@@ -57,12 +64,18 @@ test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
   assert.equal(productLink({affiliateUrl:'javascript:alert(1)',productUrl:'https://example.org/product'}).affiliated,false);
 });
 
-test('Durée théorique au-delà de 30 ans, indépendante de la fin des panneaux',()=>{
- const c={...freshState(),productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(1000),capacity:10,batteryRate:0.2,efficiency:1,panelFade:0,batteryFade:0,batteryLifetimeCycles:1080,panelLifetimeYears:10};
- const r=simulate(c);
- assert.equal(r.batteryLifetimeMonths,540); // 24 cycles/an, soit 45 ans.
- assert.equal(simulate({...c,panelLifetimeYears:60,studyYears:30}).batteryLifetimeMonths,540);
- assert.equal(simulate({...c,batteryLifetimeCycles:1081}).batteryLifetimeMonths,541);
- assert.equal(simulate({...c,production:Array(12).fill(0)}).batteryLifetimeMonths,null);
- assert.equal(simulate({...c,batteryLifetimeCycles:1}).batteryLifetimeMonths,1);
+test('Durée automatique en années complètes et durée manuelle indépendante',()=>{
+ const c=freshState();
+ assert.equal(simulate(c).studyYears,15);
+ assert.equal(simulate({...c,batteryEnabled:false}).studyYears,30);
+ for(const n of [1,10,13,15,20,30,40]){
+  const r=simulate({...c,batteryLifetimeYears:n});
+  assert.equal(r.rows.at(-1).year,n);
+  assert.equal(r.years.length,n);
+  assert.equal(r.firstBattery.elapsedYears,n);
+  const chart=financeChart(r.rows);
+  assert.ok(!chart.includes('NaN'));
+  assert.ok(chart.includes('>'+n+'</text>'));
+ }
+ assert.equal(simulate({...c,batteryLifetimeYears:12,studyYears:20}).studyYears,20);
 });

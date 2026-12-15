@@ -1,10 +1,11 @@
+import {DEFAULT_BATTERY_YEARS} from '../domain/battery-health.js';
 import {distributeAnnual} from '../domain/simulation.js';
 // Configuration des nouveaux projets et du bouton Réinitialiser.
 // Taux en fractions (0.03 = 3 %), prix TTC en euros, énergie en kWh.
 const annual=6000, profile='electric';
 export const SCHEMA_VERSION=1;
 export const DEFAULT_STATE={
-  version:SCHEMA_VERSION,capacityCatalogVersion:1,studyYears:30,panelLifetimeYears:30,batteryLifetimeCycles:6000,batteryCount:1,catalogId:'custom',annual,profile,consumptionMode:'annual',
+  version:SCHEMA_VERSION,capacityCatalogVersion:1,studyYears:'auto',batteryLifetimeYears:DEFAULT_BATTERY_YEARS,panelLifetimeYears:30,batteryLifetimeCycles:6000,batteryCount:1,catalogId:'custom',annual,profile,consumptionMode:'annual',
   baseConsumption:distributeAnnual(annual,profile),consumption:distributeAnnual(annual,profile),
   productionMode:'pvgis',
   // Illustrative monthly distribution, explicitly labelled; NOT a PVGIS result.

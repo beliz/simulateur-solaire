@@ -1,6 +1,7 @@
-/** Theoretical cycle-budget lifetime at first-year usage, not a calendar warranty. */
-export function lifetimeLabel(months){
- if(months===null)return 'Non estimable : aucun cycle utilisé';
- const years=Math.floor(months/12),rest=months%12;
- return [years?years+' an'+(years>1?'s':''):'',rest?rest+' mois':''].filter(Boolean).join(' et ')||'Moins d’un mois';
+export const yearLabel=n=>n+(n===1?' an':' ans');
+
+// Keep the axis on full years, including both endpoints for any study duration.
+export function studyTicks(years){
+ const count=Math.min(10,years);
+ return Array.from({length:count+1},(_,i)=>Math.round(i*years/count));
 }

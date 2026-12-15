@@ -68,13 +68,13 @@ test('Le prix partagé et les coûts détaillés survivent à la sauvegarde',asy
   assert.equal(investment({...restored,pricingMode:'detailed'}).total,5550);
  }finally{globalThis.localStorage=previous;}
 });
-test('La durée estimée suit le premier seuil et reste indépendante de la durée d’étude',()=>{
- const c={...freshState(),batteryLifetimeCycles:300};
+test('Le bilan de la batterie initiale couvre la durée retenue même en étude courte',()=>{
+ const c={...freshState(),batteryLifetimeYears:15,batteryLifetimeCycles:300};
  const a=simulate({...c,studyYears:10}),b=simulate({...c,studyYears:30});
- assert.equal(a.batteryLifetimeMonths,b.batteryLifetimeMonths);
- assert.ok(a.batteryLifetimeMonths>0);
- assert.equal(simulate({...c,batteryEnabled:false}).batteryLifetimeMonths,null);
- assert.equal(simulate({...c,batteryRate:0}).batteryLifetimeMonths,null);
+ assert.deepEqual(a.firstBattery,b.firstBattery);
+ assert.equal(a.firstBattery.cycles,b.rows[15].cumulativeCycles);
+ assert.equal(simulate({...c,batteryEnabled:false}).firstBattery,null);
+ assert.equal(simulate({...c,batteryRate:0}).firstBattery.cycles,0);
 });
 
 test('Les inclusions du kit persistent avec le scénario',async()=>{
