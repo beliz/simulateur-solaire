@@ -52,3 +52,14 @@ test('Les anciens résultats PVGIS sont invalidés lors du changement de modèle
  delete saved.lossModelVersion;saved.location.loss=14;globalThis.localStorage={getItem:()=>JSON.stringify(saved)};
  try{const c=loadState();assert.equal(c.location.loss,0);assert.equal(c.productionSource,null);assert.deepEqual(c.productionHistory,[]);assert.equal(c.panelFade,.005);assert.equal(c.inverterLoss,.035);}finally{globalThis.localStorage=previous;}
 });
+
+test('PVGIS conserve les douze productions E_m distinctes, même reçues dans le désordre',async()=>{
+ const fixed=Array.from({length:12},(_,i)=>({month:i+1,E_m:20+i*10})).reverse();
+ const commune=async code=>({code,lat:47,lon:3});
+ const request=async()=>({json:async()=>({outputs:{monthly:{fixed}}})});
+ const values={...freshState().location,cityCode:'MONTH-'+Date.now(),panelCount:8,panelWatts:500};
+ const {monthly}=await getPvgis(values,{request,commune});
+ assert.deepEqual(monthly,Array.from({length:12},(_,i)=>80+40*i));
+ const year=calculateYear({...freshState(),productionMode:'pvgis',production:monthly,inverterLoss:.035});
+ assert.deepEqual(year.months.map(m=>m.production),monthly.map(n=>n*.965));
+});

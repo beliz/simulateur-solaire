@@ -10,7 +10,7 @@ En mode automatique, l’étude couvre la durée retenue pour la batterie (15 an
 
 ## Démarrer
 
-Utilisez Node.js 22.17+ ou 24 LTS.
+Utilisez Node.js 22 ou supérieur.
 
 ```sh
 git clone https://github.com/beliz/simulateur-solaire.git
@@ -59,7 +59,7 @@ Le moteur utilise des objets simples et des tableaux de douze kWh mensuels. Il p
 
 ## Confidentialité
 
-Pas de compte, pas d’analytics. Un scénario est enregistré dans localStorage du navigateur ; le bouton Réinitialiser le remplace par les valeurs d’exemple. Les coordonnées et caractéristiques photovoltaïques sont envoyées au serveur puis au service PVGIS uniquement lors du clic de calcul. Lors de l’export PDF, le scénario est transmis au serveur de cette application uniquement pour générer le rapport, sans conservation ni transmission à EcoFlow ou PVGIS. Le lien GitHub est externe.
+Pas de compte, pas d’analytics. Un scénario est enregistré dans localStorage du navigateur ; le bouton Réinitialiser le remplace par les valeurs d’exemple. Les coordonnées et caractéristiques photovoltaïques sont envoyées au serveur puis au service PVGIS uniquement lors du clic de calcul. Le navigateur génère le PDF localement, sans envoyer le scénario au serveur. Le lien GitHub est externe.
 
 ## Limites assumées
 
@@ -83,7 +83,7 @@ Les tests Node sont fournis via npm test. Un environnement Node et une vérifica
 
 Sept onglets couvrent la situation, les panneaux, l’onduleur, la batterie, l’autoconsommation, le tarif et la simulation. Une modification masque le bilan précédent. Le choix de la durée recalcule les résultats et le PDF utilise les paramètres du dernier calcul.
 
-L’export réutilise le HTML des résultats, le module `src/ui/results.js` et les styles d’impression. Le serveur lance Chromium via Playwright. Sur Linux, Chromium est fourni par npm. Sous Windows, Edge ou Chrome doit être installé. Sur macOS, installez Chrome. La variable `CHROME_PATH` permet de choisir un autre exécutable compatible. Le rendu utilise uniquement les ressources locales et ne sollicite ni PVGIS ni les statistiques du site.
+Le bouton « Imprimer ou enregistrer en PDF » ouvre la boîte de dialogue du navigateur. Sélectionnez la destination PDF. Les styles d’impression reprennent les cartes et graphiques HTML et développent les tableaux détaillés. Le rendu peut varier selon le navigateur et les options d’impression.
 
 Sous PowerShell, après mise à jour :
 

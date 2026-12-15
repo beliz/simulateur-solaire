@@ -51,7 +51,7 @@ export function setupKits(root,onSelect){
       body.append(heading,kitSummary(rows));card.append(body);
       if(p.archived)body.append('Ancienne configuration · variante indisponible chez le fabricant.');
       const image=photos[p.id]||p.image;
-      if(image){const img=document.createElement('img');img.src=image;img.alt=p.label;img.loading='lazy';card.append(img);}
+      if(image){const img=document.createElement('img');img.src=image;img.alt=p.id==='custom'?'Pingouin bricoleur avec panneaux solaires, batterie et onduleur':p.label;img.loading=select?'lazy':'eager';card.append(img);}
       const target=productLink(p);if(target){const link=document.createElement('a');link.href=target.url;link.target='_blank';link.rel=target.affiliated?'sponsored noopener noreferrer':'noopener noreferrer';link.className='product-link';link.textContent='Vérifier le prix de ce kit ↗';card.append(link);}
     }
   }};

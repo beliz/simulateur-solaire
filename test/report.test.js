@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateReport,validateReport} from '../server/report.js';
 import {freshState} from '../src/data/defaults.js';
 import {applyPreset,CATALOG} from '../src/data/catalog.js';
 import {simulate} from '../src/domain/simulation.js';
@@ -21,32 +20,6 @@ test('Le récapitulatif utilise le taux réellement retenu et les unités énerg
   assert.equal(s.annualConsumption,12);assert.equal(s.peakWatts,3200);
   assert.ok(s.actualRate<s.requestedRate);
 });
-test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
-  for(const batteryEnabled of [true,false])for(const studyYears of [10,15,20,30]){
-    const pdf=await generateReport({...freshState(),productionMode:'manual',batteryEnabled,studyYears});
-    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-    assert.match(pdf.toString('latin1'),/\/Count [2-9]\b/);
-    assert.match(pdf.toString('latin1'),/Skia\/PDF/);
-    assert.match(pdf.toString('latin1'),/FontFile2/);
-    assert.match(pdf.toString('latin1'),/Subtype \/Image/);
-    assert.ok(pdf.length>15000);
-  }
-});
-test('Un rapport refuse les données invalides ou un PVGIS périmé',()=>{
-  assert.throws(()=>validateReport({...freshState(),batteryCount:0}));
-  assert.throws(()=>validateReport({...freshState(),productionMode:'pvgis'}));
-  assert.throws(()=>validateReport({...freshState(),location:{...freshState().location,lat:200}}));
-});
-
-test('Le PDF accepte le kit global sans répartition artificielle du prix',async()=>{
- for(const batteryEnabled of [true,false]){
-  const c={...freshState(),productionMode:'manual',pricingMode:'kit',kitCost:3000,accessoriesCost:150,batteryEnabled};
-  const pdf=await generateReport(c);
-  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-  assert.equal(simulate(c).costs.total,3150);
- }
-});
-
 test('Le budget de la carte et du bilan reste identique pour tout type d’onduleur',async()=>{
  const {installation}=await import('../src/domain/report.js');
  const c={...freshState(),solarCost:3000,accessoriesCost:300,inverterCost:800,batteryCost:400};
@@ -79,9 +52,31 @@ test('Le curseur réseau reprend les anciennes valeurs au cran disponible le plu
  const {loadState}=await import('../src/services/storage.js');
  const previous=globalThis.localStorage;
  try{
-   for(const [gridReserve,expected] of [[0,0],[.04,0],[.08,.1],[.2,.2],[.6,.2]]){
+   for(const [gridReserve,expected] of [[0,0],[.04,.05],[.05,.05],[.08,.1],[.15,.15],[.2,.2],[.6,.2]]){
      globalThis.localStorage={getItem:()=>JSON.stringify({...freshState(),gridReserve})};
      assert.equal(loadState().gridReserve,expected);
    }
  }finally{globalThis.localStorage=previous;}
+});
+
+test('Impression locale du bilan et restauration des détails après fermeture',async()=>{
+ const {setupPrint}=await import('../src/ui/print.js');
+ const events={},details={open:false},classes=new Set();
+ const finance={textContent:'Année 7',dataset:{summary:'Amortissement estimé'}};
+ const elements={
+   'panel-simulation':{hidden:false},
+   'simulation-results':{hidden:false,querySelector:()=>details},
+   'finance-detail':finance,
+   'download-pdf':{addEventListener:(name,fn)=>events[name]=fn}
+ };
+ const document={title:'Accueil',body:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}},getElementById:id=>elements[id]};
+ let calls=0;
+ setupPrint({document,addEventListener:(name,fn)=>events[name]=fn,print(){calls++;events.beforeprint();}});
+ events.click();
+ assert.equal(calls,1);assert.ok(details.open);assert.ok(classes.has('print-report'));
+ assert.equal(finance.textContent,finance.dataset.summary);
+ events.afterprint();
+ assert.equal(details.open,false);assert.equal(finance.textContent,'Année 7');assert.equal(document.title,'Accueil');
+ assert.equal(classes.size,0);
+ elements['simulation-results'].hidden=true;events.click();assert.equal(calls,1);
 });

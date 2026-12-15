@@ -1,3 +1,4 @@
+import {setupPrint} from './ui/print.js';
 import {renderResults} from './ui/results.js';
 import {setupNumericInputs} from './ui/numeric-inputs.js';
 import {renderProduction,recordProduction} from './ui/production-results.js';
@@ -21,7 +22,7 @@ import {fmt,energy,percent} from './ui/format.js';
 import {renderEvidence,updateGuides} from './ui/evidence.js';
 renderEvidence();
 const $=id=>document.getElementById(id);
-let state=loadState(),result=null,requestController=null,snapshot=null;
+let state=loadState(),result=null,requestController=null;
 const tabs=setupTabs();
 const numericFields=['panelLifetimeYears','batteryLifetimeYears','batteryLifetimeCycles','socMin','socMax','price','capacity','solarCost','inverterCost','accessoriesCost','batteryCost'];
 const percentFields=['gridReserve','directRate','batteryRate','efficiency','batteryFade','priceGrowth','panelFade','inverterLoss'];
@@ -118,13 +119,13 @@ function readInputs() {
   if(state.productionMode==='manual') state.production=MONTHS.map((_,i)=>$('prod-'+i).valueAsNumber);
 }
 function unavailable(message) {
-  result=null;snapshot=null;
+  result=null;
   $('simulation-results').hidden=true;$('simulation-empty').hidden=false;
   $('validation').textContent=message;$('validation').hidden=false;
   $('results-content').hidden=true;
 }
 function refresh(calculate=false) {
-  if(!calculate){result=null;snapshot=null;$('simulation-results').hidden=true;$('simulation-empty').hidden=false;}
+  if(!calculate){result=null;$('simulation-results').hidden=true;$('simulation-empty').hidden=false;}
   $('direct-guide').textContent='';
   $('storage-guide').textContent='';
   formatNumbers();
@@ -178,7 +179,7 @@ function refresh(calculate=false) {
     $('production-status').textContent=state.productionMode==='pvgis'?'':energy(sum(state.production))+' / an';
     $('validation').hidden=true;
     if(!calculate) return true;
-    result=simulate(state);snapshot=structuredClone(state);
+    result=simulate(state);
     $('simulation-results').hidden=false;$('simulation-empty').hidden=true;
     $('validation').hidden=true;$('results-content').hidden=false;
     renderResults(state,result);
@@ -278,19 +279,8 @@ $('calculate').addEventListener('click',async()=>{
     if(refresh(true)) {trackUsage('simulation');tabs.reveal($('simulation-results'));$('simulation-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}
   }finally{$('calculate').disabled=false;$('calculate').textContent='Lancer la simulation';}
 });
-$('download-pdf').addEventListener('click',async()=>{
-  if(!snapshot || !result) return;
-  const config=structuredClone(snapshot);
-  $('download-pdf').disabled=true;$('pdf-status').textContent='Préparation du PDF…';
-  try{
-    const response=await fetch('/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
-    if(!response.ok){const error=await response.json();throw Error(error.error||'Export indisponible');}
-    const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
-    link.href=url;link.download='simulation-solaire.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    $('pdf-status').textContent='PDF téléchargé.';
-  }catch(error){$('pdf-status').textContent=error.message;}finally{$('download-pdf').disabled=false;}
-});
-$('studyYears').addEventListener('change',()=>{state.studyYears=$('studyYears').value==='auto'?'auto':Number($('studyYears').value);$('pdf-status').textContent='';refresh(true);});
+setupPrint();
+$('studyYears').addEventListener('change',()=>{state.studyYears=$('studyYears').value==='auto'?'auto':Number($('studyYears').value);refresh(true);});
 fillInputs();refresh();
 
 locationMap=setupLocationMap({container:$('location-map'),status:$('map-status'),latInput:$('lat'),lonInput:$('lon'),centerButton:$('center-location')});

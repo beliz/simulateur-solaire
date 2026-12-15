@@ -1,7 +1,6 @@
 import {mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {freshState} from '../src/data/defaults.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -35,9 +34,7 @@ test('HTTP : interface, modules, routes privées et validation API',async(t)=>{
   const invalid=await fetch(base+'/api/pvgis?lat=100');
   assert.equal(invalid.status,400);assert.match((await invalid.json()).error,/Paramètre invalide/);
   assert.equal((await fetch(base,{method:'POST'})).status,405);
-  const report=await fetch(base+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freshState(),productionMode:'manual'})});
-  assert.equal(report.status,200);assert.equal(report.headers.get('content-type'),'application/pdf');
-  assert.equal(Buffer.from(await report.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+  assert.equal((await fetch(base+'/api/report',{method:'POST'})).status,405);
   assert.equal((await fetch(base+'/gestion-solaire/stats')).status,401);
   assert.equal((await fetch(base+'/gestion-solaire/login',{method:'POST',headers:{Origin:'https://example.invalid'},body:'password=test-only-admin-password'})).status,403);
   assert.equal((await fetch(base+'/gestion-solaire/login',{method:'POST',body:'password=wrong'})).status,401);
@@ -49,6 +46,4 @@ test('HTTP : interface, modules, routes privées et validation API',async(t)=>{
   assert.equal(stats.usage.visits,2);assert.equal(stats.usage.simulations,1);assert.equal(stats.usage.days[0].visitors,1);
   assert.equal((await fetch(base+'/gestion-solaire/logout',{method:'POST',headers,redirect:'manual'})).status,303);
   assert.equal((await fetch(base+'/gestion-solaire/stats',{headers})).status,401);
-  const badReport=await fetch(base+'/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
-  assert.equal(badReport.status,400);
 });

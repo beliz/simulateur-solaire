@@ -107,7 +107,7 @@ Le bloc vieillissement projette la capacité de la batterie initiale après un n
 
 ## Jours sans soleil et pics de consommation
 
-Le curseur `gridReserve` (0 %, 10 % ou 20 %) fixe la part minimale des besoins mensuels achetée au réseau. Sa valeur initiale de 10 % est une hypothèse ajustable. La valeur zéro permet de retrouver le bilan sans marge. Les taux de production choisis restent inchangés.
+Le curseur `gridReserve` (de 0 % à 20 % par pas de 5 %) fixe la part minimale des besoins mensuels achetée au réseau. Sa valeur initiale de 10 % est une hypothèse ajustable. La valeur zéro permet de retrouver le bilan sans marge. Les taux de production choisis restent inchangés.
 
 Pour une consommation C, le solaire utile est plafonné à C × (1 − gridReserve). Le calcul privilégie le direct puis utilise la batterie pour le solde jusqu’au plafond. Charge, pertes, cycles et économies sont recalculés à partir de la restitution retenue. La production non utilisée rejoint le surplus. Si les achats dépassaient déjà le minimum, le bilan du mois reste inchangé. Le calcul est répété chaque année, y compris après l’arrêt du stockage.
 

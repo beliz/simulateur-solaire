@@ -239,6 +239,12 @@ input[data-numeric]:not(.unit-input>input){width:100%;min-height:44px;padding:11
 @media print{
  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
  body{background:white;margin:0}
+ body.print-report{zoom:.72}
+ body.print-report #project-form,body.print-report #validation{display:none!important}
+ body.print-report .kit-card:not(:empty){grid-template-columns:minmax(0,1fr) minmax(180px,41%)}
+ body.print-report .topbar .brand b span{display:inline}
+ body.print-report .year-hit line{opacity:0}
+ body.print-report .year-hit circle{stroke:none}
  .topbar{padding:0;height:72px;margin-bottom:16px}
  .topbar button,.intro,.config-tabs,.launch-area,.pdf-action,footer,#export,.skip,#simulation-empty{display:none!important}
  .parameters,.simulation-panel,.workspace,.results,main{display:block;width:100%;margin:0;padding:0;max-width:none;min-height:0;border:none;overflow:visible}
@@ -264,7 +270,9 @@ input[data-numeric]:not(.unit-input>input){width:100%;min-height:44px;padding:11
 
 .reserve-slider{flex:1;min-width:0}
 .reserve-slider input{width:100%;margin:0}
-.reserve-slider .range-ends span{flex:1}
-.reserve-slider .range-ends span:nth-child(2){text-align:center}
+.reserve-slider .range-ends span{flex:1;text-align:center}
+.reserve-slider .range-ends span:first-child{text-align:left}
 .reserve-slider .range-ends span:last-child{text-align:right}
 @media(max-width:480px){.split-labels>div:last-child:nth-child(3){grid-column:1/-1}}
+
+@page{size:A4 portrait;margin:10mm 10mm 12mm}

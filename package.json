@@ -8,13 +8,9 @@
   },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test --test-concurrency=1",
+    "test": "node --test",
     "check": "node --check server/index.js && node --check src/app.js && node --check src/domain/simulation.js",
     "dev": "node server/dev.js"
   },
-  "description": "Simulateur pédagogique d’autoconsommation solaire avec ou sans batterie",
-  "dependencies": {
-    "@sparticuz/chromium": "^158.0.1",
-    "playwright-core": "^1.66.0"
-  }
+  "description": "Simulateur pédagogique d’autoconsommation solaire avec ou sans batterie"
 }
