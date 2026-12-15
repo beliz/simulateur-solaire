@@ -25,7 +25,8 @@ test('Le PDF est un vrai document paginé avec police embarquée',async()=>{
   for(const batteryEnabled of [true,false])for(const studyYears of [10,15,20,30]){
     const pdf=await generateReport({...freshState(),productionMode:'manual',batteryEnabled,studyYears});
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-    assert.match(pdf.toString('latin1'),new RegExp('/Count '+(4+(batteryEnabled?1:0)+Math.ceil((studyYears+1)/11))+'\\b'));
+    assert.match(pdf.toString('latin1'),/\/Count [2-9]\b/);
+    assert.match(pdf.toString('latin1'),/Skia\/PDF/);
     assert.match(pdf.toString('latin1'),/FontFile2/);
     assert.match(pdf.toString('latin1'),/Subtype \/Image/);
     assert.ok(pdf.length>15000);
@@ -47,7 +48,7 @@ test('Le PDF accepte le kit global sans répartition artificielle du prix',async
 });
 
 test('Le budget de la carte et du bilan reste identique pour tout type d’onduleur',async()=>{
- const {installation,storageExplanation}=await import('../src/domain/report.js');
+ const {installation}=await import('../src/domain/report.js');
  const c={...freshState(),solarCost:3000,accessoriesCost:300,inverterCost:800,batteryCost:400};
  const price=c=>installation(c).rows.at(-1)[1].replace(/\s/g,'');
  assert.equal(price(c),'3000€(panneaux)+300€(supports)+800€(onduleur)+400€(stockage)=4500€');
@@ -60,11 +61,10 @@ test('Le budget de la carte et du bilan reste identique pour tout type d’ondul
  }
  const scenario={...c,productionMode:'manual',production:Array(12).fill(100),consumption:Array(12).fill(150)};
  const year=simulate(scenario).firstYear;
- assert.match(storageExplanation(scenario,year),/40 %.*480 kWh.*85 %.*408 kWh.*34 %/);
+ assert.equal(year.totals.charge,480);assert.equal(year.totals.battery,408);
 });
 
 test('Le bilan distingue une couverture mensuelle de 100 % et la part de production utilisée',async()=>{
- const {monthlyLimit}=await import('../src/domain/report.js');
  const production=Array(12).fill(0);
  production[6]=663;
  const r=simulate({...freshState(),productionMode:'manual',gridReserve:0,production,consumption:Array(12).fill(250)});
@@ -73,7 +73,15 @@ test('Le bilan distingue une couverture mensuelle de 100 % et la part de product
  assert.equal(july.battery.toFixed(1),'51.1');
  assert.equal(july.grid,0);
  assert.equal(((july.direct+july.battery)/july.production*100).toFixed(1),'37.7');
- assert.match(monthlyLimit(months),/Juil\./);
- assert.equal(monthlyLimit(months.map(m=>({...m,grid:1}))), '');
- assert.equal(monthlyLimit([{consumption:0,grid:0}]),'');
+});
+
+test('Le curseur réseau reprend les anciennes valeurs au cran disponible le plus proche',async()=>{
+ const {loadState}=await import('../src/services/storage.js');
+ const previous=globalThis.localStorage;
+ try{
+   for(const [gridReserve,expected] of [[0,0],[.04,0],[.08,.1],[.2,.2],[.6,.2]]){
+     globalThis.localStorage={getItem:()=>JSON.stringify({...freshState(),gridReserve})};
+     assert.equal(loadState().gridReserve,expected);
+   }
+ }finally{globalThis.localStorage=previous;}
 });

@@ -1,7 +1,7 @@
-import {sum,MONTHS} from './simulation.js';
+import {sum} from './simulation.js';
 import {CATALOG} from '../data/catalog.js';
 import {investment} from './costs.js';
-import {fmt,percent,energy} from '../ui/format.js';
+import {fmt} from '../ui/format.js';
 import {yearLabel} from './lifetime.js';
 export function reportSummary(c,r){
   return {annualConsumption:sum(c.consumption),peakWatts:c.location.panelCount*c.location.panelWatts,
@@ -34,29 +34,7 @@ export function installation(c){
   return {product,rows};
 }
 
-export function storageExplanation(c,year){
-  const t=year.totals;
-  if(!c.batteryEnabled||!t.production)return '';
-  const charged=t.charge/t.production;
-  const limited=charged+0.0001<c.batteryRate;
-  return 'Vous souhaitez envoyer '+percent(c.batteryRate)+' de la production à la batterie. La première année, '+percent(charged)+' y entrent ('+energy(t.charge)+'). Avec un rendement de '+percent(c.efficiency)+', la maison récupère '+energy(t.battery)+', soit '+percent(year.batteryRate)+' de la production.'+
-    (limited?' Chaque mois, le stockage est limité par le surplus solaire'+(c.preservation?', les besoins restants et la plage de charge autorisée':' et les besoins restants')+'.':'');
-}
 export function outcome(c,r){
   const net=r.rows.at(-1).combined,money=value=>fmt(value)+' €';
   return (c.productionMode==='manual'&&!c.manualEdited?'Avec la production d’exemple, vous investissez ':'Vous investissez ')+money(r.costs.total)+' et économisez environ '+money(r.firstYear.useful*c.price)+' d’électricité la première année. Au bout de '+yearLabel(r.studyYears)+', '+(net>=0?'votre gain net estimé atteint '+money(net):'il vous reste '+money(-net)+' à amortir')+'.';
-}
-
-export function monthlyLimit(months){
-  const covered=months.flatMap((m,i)=>m.consumption>0&&m.grid<1e-8?[MONTHS[i]]:[]);
-  if(!covered.length)return '';
-  return 'Achats au réseau estimés à 0 kWh ('+covered.join(', ')+'). Le bilan mensuel couvre 100 % des besoins sur ces mois. Des achats restent possibles la nuit ou par temps couvert. Les économies peuvent donc être surestimées.';
-}
-
-export function reserveSummary(c,year){
-  if(!c.gridReserve)return '';
-  const count=year.months.filter(m=>m.gridAdjustment>1e-8).length;
-  const intro='Part minimale du réseau · '+percent(c.gridReserve)+' des besoins mensuels. ';
-  if(!count)return intro+'Cette marge ne modifie pas les achats de la première année.';
-  return intro+'La première année, la marge intervient sur '+count+' mois et ajoute '+fmt(year.totals.gridAdjustment,1)+' kWh d’achats au réseau par rapport au calcul sans marge.';
 }

@@ -233,3 +233,38 @@ input[data-numeric]:not(.unit-input>input){width:100%;min-height:44px;padding:11
  .brand-copy small{font-size:.75rem}
  .topbar .brand b span{display:inline}
 }
+
+.kit-card img{box-sizing:border-box;padding:14px;background:#fff;border:1px solid #d5e5df;border-radius:18px;box-shadow:0 3px 10px #19483c0c}
+.split-labels .chart-note{margin-top:5px}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body{background:white;margin:0}
+ .topbar{padding:0;height:72px;margin-bottom:16px}
+ .topbar button,.intro,.config-tabs,.launch-area,.pdf-action,footer,#export,.skip,#simulation-empty{display:none!important}
+ .parameters,.simulation-panel,.workspace,.results,main{display:block;width:100%;margin:0;padding:0;max-width:none;min-height:0;border:none;overflow:visible}
+ .results-top,.card,.metrics,.kit-card,.scenario-summary,.finance-detail,tr,.assumptions p{break-inside:avoid}
+ .chart,.table-wrap{overflow:visible}
+ .chart svg,table{min-width:0!important;width:100%}
+ .data-details{break-inside:auto;border:none;padding:0;box-shadow:none}
+ .data-details summary{display:none}
+ .data-details .table-wrap:has(#monthly-table),.data-details .assumptions{break-inside:avoid}
+ .data-details .table-wrap:has(#finance-table){break-inside:avoid}
+ .data-details .table-wrap{overflow:visible}
+ .data-details .assumptions p{margin:5px 0}
+ .simulation-panel .chart svg{min-width:0}
+ .data-details table{font-size:13px;white-space:normal}
+ .data-details th,.data-details td{padding:6px;white-space:normal}
+ .data-details caption{break-after:avoid}
+ .data-details thead{display:table-header-group}
+ .scenario-summary,.simulation-panel .metrics,.battery-health-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .results-top{break-after:avoid}
+ .study-control select{appearance:none;padding:8px 12px}
+ .kit-card img{height:210px}
+}
+
+.reserve-slider{flex:1;min-width:0}
+.reserve-slider input{width:100%;margin:0}
+.reserve-slider .range-ends span{flex:1}
+.reserve-slider .range-ends span:nth-child(2){text-align:center}
+.reserve-slider .range-ends span:last-child{text-align:right}
+@media(max-width:480px){.split-labels>div:last-child:nth-child(3){grid-column:1/-1}}

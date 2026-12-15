@@ -10,7 +10,7 @@ En mode automatique, l’étude couvre la durée retenue pour la batterie (15 an
 
 ## Démarrer
 
-Node.js **22 ou supérieur**, avec PDFKit pour l’export PDF :
+Utilisez Node.js 22.17+ ou 24 LTS.
 
 ```sh
 git clone https://github.com/beliz/simulateur-solaire.git
@@ -82,6 +82,8 @@ Les tests Node sont fournis via npm test. Un environnement Node et une vérifica
 ## Interface et PDF (v0.3)
 
 Sept onglets couvrent la situation, les panneaux, l’onduleur, la batterie, l’autoconsommation, le tarif et la simulation. Une modification masque le bilan précédent. Le choix de la durée recalcule les résultats et le PDF utilise les paramètres du dernier calcul.
+
+L’export réutilise le HTML des résultats, le module `src/ui/results.js` et les styles d’impression. Le serveur lance Chromium via Playwright. Sur Linux, Chromium est fourni par npm. Sous Windows, Edge ou Chrome doit être installé. Sur macOS, installez Chrome. La variable `CHROME_PATH` permet de choisir un autre exécutable compatible. Le rendu utilise uniquement les ressources locales et ne sollicite ni PVGIS ni les statistiques du site.
 
 Sous PowerShell, après mise à jour :
 
