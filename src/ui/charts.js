@@ -2,7 +2,7 @@ import {studyTicks} from '../domain/lifetime.js';
 import {MONTHS} from '../domain/simulation.js';
 import {fmt,energy,euro} from './format.js';
 const W=760,H=270,L=55,R=16,T=18,B=40;
-const colors={direct:'#d69b24',battery:'#7d6ac8',grid:'#b5c4d1',production:'#19766b',solar:'#19766b',combined:'#7d6ac8'};
+export const colors={direct:'#d69b24',battery:'#7d6ac8',grid:'#b5c4d1',production:'#19766b',solar:'#19766b',combined:'#7d6ac8'};
 function axes(max,min=0,money=false) {
   const y=value=>T+(max-value)/(max-min||1)*(H-T-B);
   let svg='';

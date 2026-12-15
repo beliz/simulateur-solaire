@@ -6,7 +6,7 @@ import {MONTHS,sum} from '../domain/simulation.js';
 import {batteryHealthCard} from './battery-health.js';
 import {icon,summaryUseBar} from './diagrams.js';
 import {escapeText} from './production-results.js';
-import {monthlyChart,financeChart} from './charts.js';
+import {colors,monthlyChart,financeChart} from './charts.js';
 import {fmt,euro,energy,percent,payback} from './format.js';
 
 const $=id=>document.getElementById(id);
@@ -34,7 +34,7 @@ export function renderResults(state,result) {
   detail.dataset.summary='Amortissement estimé · '+payback(r.payback.combined,horizon);
   detail.textContent=detail.dataset.summary;
   document.querySelectorAll('.battery-legend').forEach(e=>e.hidden=!withBattery);
-  const portions=[['Direct',t.direct,'#19766b'],...(withBattery?[['Vers la batterie',t.charge,'#7d6ac8']]:[]),['Surplus non valorisé',t.unused,'#e2e8ec']];
+  const portions=[['Direct',t.direct,colors.direct],...(withBattery?[['Vers la batterie',t.charge,colors.battery]]:[]),['Surplus non valorisé',t.unused,'#e2e8ec']];
   let offset=0;
   const bars=portions.map(([,value,color])=>{
     const width=t.production?value/t.production*100:0;
