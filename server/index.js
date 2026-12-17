@@ -1,4 +1,8 @@
 import {adminRoute} from './admin.js';
+import {searchLocalCommunes} from './communes.js';
+import {recordScenario,flushScenarios} from './scenarios.js';
+import {log,errorDetails} from './logger.js';
+import {clientAddress} from './client-address.js';
 import {recordUsage,flushUsage} from './observability.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -10,23 +14,24 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 const windows=new Map();
 function send(res,status,body,type='application/json; charset=utf-8') {
   res.writeHead(status,{'Content-Type':type,'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin',
-    'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://geo.api.gouv.fr; img-src 'self' data: https://fr.ecoflow.com https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});
+    'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: https://fr.ecoflow.com https://tile.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"});
   res.end(typeof body==='string'||Buffer.isBuffer(body)?body:JSON.stringify(body));
 }
 export const server=createServer(async(req,res)=>{
 
   let url;
   try{url=new URL(req.url,'http://localhost');}catch{return send(res,400,{error:'URL invalide'});}
-  try{if(await adminRoute(req,res,url,send))return;}catch{return send(res,500,{error:'Administration indisponible'});}
+  try{if(await adminRoute(req,res,url,send))return;}catch(error){log('error','admin.error',errorDetails(error));return send(res,500,{error:'Administration indisponible'});}
   if(url.pathname==='/api/usage'&&req.method==='POST'){
     if(req.headers['sec-fetch-site']==='cross-site'||!req.headers['content-type']?.startsWith('application/json'))return send(res,403,{error:'Origine ou format invalide'});
     const now=Date.now();for(const [k,v] of windows)if(now-v.start>60000)windows.delete(k);
-    const key='usage:'+req.socket.remoteAddress,limit=windows.get(key)||{start:now,count:0};
+    const key='usage:'+clientAddress(req),limit=windows.get(key)||{start:now,count:0};
     if(now-limit.start>60000){limit.start=now;limit.count=0;}windows.set(key,limit);
     if(++limit.count>120)return send(res,429,{error:'Trop de demandes'});
     try{let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return send(res,413,{error:'Requête trop grande'});}
-      const {event,visitor}=JSON.parse(body);
-      if(!['visit','simulation'].includes(event)||typeof visitor!=='string'||!/^[-a-f0-9]{36}$/.test(visitor))return send(res,400,{error:'Événement invalide'});
+      const {event,visitor,scenario}=JSON.parse(body);
+      if(!['visit','simulation'].includes(event)||event==='visit'&&(typeof visitor!=='string'||!/^[-a-f0-9]{36}$/.test(visitor)))return send(res,400,{error:'Événement invalide'});
+      if(event==='simulation'&&scenario!==undefined&&!recordScenario(scenario))return send(res,400,{error:'Configuration statistique invalide'});
       recordUsage(event,visitor);return send(res,200,{ok:true});
     }catch{return send(res,400,{error:'Événement invalide'});}
   }
@@ -36,18 +41,31 @@ export const server=createServer(async(req,res)=>{
     return send(res,410,{error:'Cette page utilise l’ancien export. Rechargez-la (Ctrl + F5 sous Windows), relancez la simulation puis cliquez sur « Imprimer ou enregistrer en PDF ».'});
   }
   if(req.method!=='GET') return send(res,405,{error:'Méthode non autorisée'});
+  if(url.pathname==='/api/communes'){
+    const q=url.searchParams.get('q')||'';
+    if(q.trim().length<2||q.length>100)return send(res,400,{error:'Saisissez au moins deux caractères.'});
+    const now=Date.now();for(const [key,value] of windows)if(now-value.start>60000)windows.delete(key);
+    const key='communes:'+clientAddress(req),window=windows.get(key)||{start:now,count:0};windows.set(key,window);
+    if(++window.count>180)return send(res,429,{error:'Trop de recherches. Réessayez dans une minute.'});
+    // No query text or client address is written to application logs.
+    try{return send(res,200,searchLocalCommunes(q));}catch(error){
+      log('warn','communes.search_error',errorDetails(error));return send(res,503,{error:error.message});
+    }
+  }
   if(url.pathname==='/api/pvgis') {
     const now=Date.now();
-    // Direct peer only; do not blindly trust X-Forwarded-For.
+    // Direct peer, or explicitly trusted local proxy only.
     for(const [key,value] of windows) if(now-value.start>60000) windows.delete(key);
-    const ip=req.socket.remoteAddress||'unknown';
+    const ip='pvgis:'+clientAddress(req);
     const window=windows.get(ip)||{start:now,count:0};
     windows.set(ip,window);
-    if(++window.count>20) return send(res,429,{error:'Trop de demandes. Réessayez dans une minute.'});
+    if(++window.count>20){log('warn','pvgis.rate_limited');return send(res,429,{error:'Trop de demandes. Réessayez dans une minute.'});}
     let params;
     try{params=parsePvgisParams(url.searchParams);if(!params.cityCode)throw Error('Choisissez une commune pour PVGIS.');}catch(error){return send(res,400,{error:error.message});}
-    try{return send(res,200,await getPvgis(params));}catch(error){
-      return send(res,502,{error:['TimeoutError','AbortError'].includes(error.name)?'PVGIS met trop de temps à répondre. Réessayez.':error.message});
+    const start=Date.now();
+    try{const data=await getPvgis(params);log('info','pvgis.api_response',{status:200,durationMs:Date.now()-start});return send(res,200,data);}catch(error){
+      log('warn','pvgis.api_response',{status:502,durationMs:Date.now()-start,...errorDetails(error)});
+      return send(res,502,{error:['TimeoutError','AbortError'].includes(error.name)?'PVGIS met trop de temps à répondre. Réessayez plus tard.':error.message});
     }
   }
   let path;
@@ -64,4 +82,4 @@ server.listen(process.env.PORT===undefined?3000:Number(process.env.PORT),process
   console.log('Simulateur solaire : http://'+(process.env.HOST||'127.0.0.1')+':'+server.address().port);
 });
 
-for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{server.close();Promise.all([flushUsage(),flushPvgisCache()]).finally(()=>process.exit(0));});
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{server.close();Promise.all([flushUsage(),flushPvgisCache(),flushScenarios()]).finally(()=>process.exit(0));});

@@ -1,14 +1,29 @@
-const cache=new Map(),pending=new Map();
-export async function resolveCommune(code,fetcher=fetch){
- if(!/^(?:[0-9]{2}|2[AB])[0-9]{3}$/.test(code||''))throw Error('Choisissez une commune valide.');
- const known=cache.get(code);if(known&&Date.now()-known.time<30*86400000)return known.data;
- if(pending.has(code))return pending.get(code);
- const work=(async()=>{
-  const response=await fetcher('https://geo.api.gouv.fr/communes/'+encodeURIComponent(code)+'?fields=nom,code,centre',{signal:AbortSignal.timeout(10000)});
-  if(!response.ok)throw Error('Commune indisponible. Réessayez.');
-  const c=await response.json(),coords=c.centre?.coordinates;
-  if(c.code!==code||typeof c.nom!=='string'||!Array.isArray(coords)||coords.length!==2||!coords.every(Number.isFinite))throw Error('Coordonnées de commune invalides.');
-  const data={code,name:c.nom,lat:coords[1],lon:coords[0]};
-  if(cache.size>=40000)cache.delete(cache.keys().next().value);cache.set(code,{time:Date.now(),data});return data;
- })();pending.set(code,work);try{return await work;}finally{pending.delete(code);}
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {dataDir} from './data-directory.js';
+import {createCommuneIndex} from './commune-data.js';
+import {log,errorDetails} from './logger.js';
+let index=createCommuneIndex([]),updatedAt=null,loadError=null;
+try{
+ const file=JSON.parse(await readFile(resolve(dataDir,'communes.json'),'utf8'));
+ if(file.version!==1)throw Error('Version de la base de communes inconnue.');
+ index=createCommuneIndex(file.communes);
+ if(!index.size)throw Error('Base vide.');
+ updatedAt=file.updatedAt||null;
+ log('info','communes.ready',{count:index.size,updatedAt});
+}catch(error){
+ loadError='Base des communes indisponible. Installez-la avec npm run communes:update puis redémarrez.';
+ log('warn','communes.unavailable',errorDetails(error));
+}
+export function communeSnapshot(){return {count:index.size,updatedAt,error:loadError};}
+export function findCommune(code){return index.find(code);}
+export function searchLocalCommunes(query){
+ if(loadError)throw Error('La recherche de communes est momentanément indisponible.');
+ return index.search(query);
+}
+export async function resolveCommune(code){
+ if(loadError)throw Error('La base des communes est momentanément indisponible.');
+ const c=index.find(code);
+ if(!c)throw Error('Commune introuvable. Choisissez à nouveau une commune.');
+ return {code:c.code,name:c.name,lat:c.lat,lon:c.lon};
 }

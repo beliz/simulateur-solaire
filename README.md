@@ -16,6 +16,7 @@ Utilisez Node.js 22 ou supérieur.
 git clone https://github.com/beliz/simulateur-solaire.git
 cd simulateur-solaire
 npm ci
+npm run communes:update
 npm start
 ```
 
@@ -59,7 +60,7 @@ Le moteur utilise des objets simples et des tableaux de douze kWh mensuels. Il p
 
 ## Confidentialité
 
-Pas de compte, pas d’analytics. Un scénario est enregistré dans localStorage du navigateur ; le bouton Réinitialiser le remplace par les valeurs d’exemple. Les coordonnées et caractéristiques photovoltaïques sont envoyées au serveur puis au service PVGIS uniquement lors du clic de calcul. Le navigateur génère le PDF localement, sans envoyer le scénario au serveur. Le lien GitHub est externe.
+Pas de compte. Le scénario détaillé est sauvegardé dans le navigateur. Les compteurs de visites et de simulations sont enregistrés séparément des configurations techniques facultatives (voir Administration). PVGIS utilise le centre officiel de la commune ; le repère précis n’est pas envoyé par le nouveau client. Le PDF est généré localement. Le lien GitHub est externe.
 
 ## Limites assumées
 
@@ -135,7 +136,7 @@ Le dernier onglet affiche la configuration, les résultats et les exports. Les c
 
 L’historique est divisé à partir de 1996 en intervalles de cinq ans. Variation cumulée = (indice final / indice initial − 1) × 100. Le dernier intervalle 2021–2025 n’a que quatre ans et est identifié comme tel ; aucune année manquante n’est inventée.
 
-Recherche de ville ou code postal sur demande avec l’API officielle `geo.api.gouv.fr/communes`, limitée à huit suggestions, avec département et codes postaux. Aucune géolocalisation automatique. Le centre de commune sélectionné met à jour simultanément les deux coordonnées et recentre la carte ; l’emplacement précis doit être ajusté. Les requêtes échouées n’effacent pas les coordonnées. Une nouvelle saisie annule les résultats en attente. L’API reçoit le texte recherché et l’adresse IP ; service distinct de PVGIS. Documentation : https://geo.api.gouv.fr/decoupage-administratif/communes
+Recherche locale de ville ou code postal sur le serveur, limitée à huit suggestions, avec département et codes postaux. Aucune géolocalisation automatique. Le centre de commune sélectionné met à jour les deux coordonnées et recentre la carte. Les requêtes échouées n’effacent pas les coordonnées. Une nouvelle saisie annule les résultats en attente. L'API Géo est utilisée uniquement pour importer la base à la demande ; voir les instructions d'installation.
 
 L’onglet énergie cite les estimations de la CRE sur le réseau. La hausse annuelle du prix du kWh reste une hypothèse modifiable.
 
@@ -185,3 +186,25 @@ Les taux choisis séparent désormais consommation directe et énergie envoyée 
 Les aides s’appuient sur le JRC et HTW Berlin. Le bilan présente la capacité restante et les cycles cumulés de la batterie à la fin de la durée choisie.
 
 Les listes de kits utilisent des groupes par `brand` dans `src/data/products.js`. Une nouvelle marque crée automatiquement son groupe dans les trois onglets. Configuration libre reste en tête.
+
+
+## Décembre 2026 — Base locale des communes, statistiques et journal
+
+La base des communes est installée **une seule fois** (puis actualisée volontairement). En fonctionnement normal, le navigateur appelle la recherche locale `/api/communes` et le backend résout les centres de communes depuis le fichier local ; aucune requête à l'API Géo n'est émise. Les tuiles demeurent hébergées par OpenStreetMap ; la production vient de PVGIS. Source des communes : API Découpage administratif (https://geo.api.gouv.fr/decoupage-administratif/communes), champs nom, code INSEE, codes postaux, centre et département. Le téléchargement est public, ne contient aucun scénario utilisateur, et se fait uniquement pendant l'import explicite. Le fichier est validé avant remplacement atomique ; en cas d'échec, la précédente base reste en place.
+
+Installation locale : après `npm ci`, lancer `npm run communes:update`, puis `npm start`. Sur Debian, adapter le compte et DATA_DIR au service :
+
+```bash
+cd /home/pingouinyt/solaire/simulateur-solaire
+npm ci
+runuser -u solaire -- env DATA_DIR=/var/lib/simulateur-solaire /usr/bin/node scripts/update-communes.js
+systemctl restart simulateur-solaire
+```
+
+Si la connexion Géo est instable, télécharger le fichier JSON brut des communes depuis un autre accès internet (URL : https://geo.api.gouv.fr/communes?fields=nom,code,codesPostaux,centre,codeDepartement&format=json), transférer le fichier sur le serveur et fournir son chemin absolu à la commande `npm run communes:update -- /chemin/communes.json` avec le même DATA_DIR. Une mise à jour nécessite de redémarrer Node (index en RAM). En l'absence de base, la recherche et PVGIS signalent une indisponibilité ; le mode manuel reste utilisable.
+
+### Administration
+
+- `/gestion-solaire` affiche l'état de la base locale, les appels PVGIS, le cache et le journal technique récent (250 événements, depuis le démarrage). Le journal JSON complet est écrit vers stdout/stderr : `journalctl -u simulateur-solaire -f` (rétention selon la configuration systemd). Aucun URL complet, coordonnées exactes, IP visiteur ni identifiant client n'est inclus dans ces événements applicatifs.
+- Les simulations réussies comptent un événement. En plus du compteur existant, avec la préférence autorisée dans l'interface, seules les caractéristiques techniques sélectionnées (commune, panneaux, capacité batterie, onduleur, kit, angles, mode) sont stockées sans identifiant associé, dans `DATA_DIR/scenarios/YYYY-MM-DD.jsonl`. Conservation 90 jours avec purge quotidienne lors des écritures/démarrage ou contrôle horaire ; tableau de bord limité aux 50 000 plus récentes. Les décomptes sont des simulations, pas des personnes ni des acheteurs. Le choix de partage peut être désactivé et est mémorisé dans le navigateur. Les anciennes statistiques de visites sont conservées séparément.
+- Si Node écoute uniquement sur 127.0.0.1 et Nginx **remplace** l'en-tête `X-Real-IP` par `$remote_addr`, définir `TRUST_PROXY=1` dans le service : les quotas utilisent alors l'adresse du visiteur derrière le proxy. Désactivé par défaut ; ne jamais activer si des clients non fiables accèdent directement au port Node, ni si Nginx ne remplace pas l'en-tête. Les limites globales PVGIS (concurrence et départs/seconde) restent en place.

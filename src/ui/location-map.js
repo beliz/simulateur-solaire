@@ -27,7 +27,7 @@ export function setupLocationMap({container,status,latInput,lonInput,centerButto
     const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
       maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
-    status.textContent='Cliquez sur la carte pour placer les panneaux. Utilisez + et − pour zoomer.';
+    status.textContent="Cliquez sur la carte pour placer le lieu d'installation des panneaux. Utilisez + et − pour zoomer.";
     tiles.on('tileerror',()=>{status.textContent='Le fond de carte est indisponible. Vous pouvez toujours saisir la latitude et la longitude.';});
     marker=L.marker(map.getCenter(),{draggable:true,title:'Emplacement des panneaux',
       icon:L.divIcon({className:'location-pin',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(map);

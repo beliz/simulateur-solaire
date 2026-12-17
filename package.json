@@ -10,7 +10,8 @@
     "start": "node server/index.js",
     "test": "node --test",
     "check": "node --check server/index.js && node --check src/app.js && node --check src/domain/simulation.js",
-    "dev": "node server/dev.js"
+    "dev": "node server/dev.js",
+    "communes:update": "node scripts/update-communes.js"
   },
   "description": "Simulateur pédagogique d’autoconsommation solaire avec ou sans batterie"
 }
