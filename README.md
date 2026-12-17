@@ -60,7 +60,7 @@ Le moteur utilise des objets simples et des tableaux de douze kWh mensuels. Il p
 
 ## Confidentialité
 
-Pas de compte. Le scénario détaillé est sauvegardé dans le navigateur. Les compteurs de visites et de simulations sont enregistrés séparément des configurations techniques facultatives (voir Administration). PVGIS utilise le centre officiel de la commune ; le repère précis n’est pas envoyé par le nouveau client. Le PDF est généré localement. Le lien GitHub est externe.
+Pas de compte. Le scénario détaillé est sauvegardé dans le navigateur. Les compteurs de visites et de simulations sont enregistrés séparément des configurations techniques (voir Administration). PVGIS utilise le centre officiel de la commune ; le repère précis n’est pas envoyé par le nouveau client. Le PDF est généré localement. Le lien GitHub est externe.
 
 ## Limites assumées
 
@@ -206,5 +206,5 @@ Si la connexion Géo est instable, télécharger le fichier JSON brut des commun
 ### Administration
 
 - `/gestion-solaire` affiche l'état de la base locale, les appels PVGIS, le cache et le journal technique récent (250 événements, depuis le démarrage). Le journal JSON complet est écrit vers stdout/stderr : `journalctl -u simulateur-solaire -f` (rétention selon la configuration systemd). Aucun URL complet, coordonnées exactes, IP visiteur ni identifiant client n'est inclus dans ces événements applicatifs.
-- Les simulations réussies comptent un événement. En plus du compteur existant, avec la préférence autorisée dans l'interface, seules les caractéristiques techniques sélectionnées (commune, panneaux, capacité batterie, onduleur, kit, angles, mode) sont stockées sans identifiant associé, dans `DATA_DIR/scenarios/YYYY-MM-DD.jsonl`. Conservation 90 jours avec purge quotidienne lors des écritures/démarrage ou contrôle horaire ; tableau de bord limité aux 50 000 plus récentes. Les décomptes sont des simulations, pas des personnes ni des acheteurs. Le choix de partage peut être désactivé et est mémorisé dans le navigateur. Les anciennes statistiques de visites sont conservées séparément.
+- Les simulations réussies comptent un événement. En plus du compteur existant, seules les caractéristiques techniques sélectionnées (commune, panneaux, capacité batterie, onduleur, kit, angles, mode) sont stockées sans identifiant associé, dans `DATA_DIR/scenarios/YYYY-MM-DD.jsonl`. Conservation 90 jours avec purge quotidienne lors des écritures/démarrage ou contrôle horaire ; tableau de bord limité aux 50 000 plus récentes. Les décomptes sont des simulations, pas des personnes ni des acheteurs. Un rappel de ces statistiques figure près du bouton de simulation. Les anciennes statistiques de visites sont conservées séparément.
 - Si Node écoute uniquement sur 127.0.0.1 et Nginx **remplace** l'en-tête `X-Real-IP` par `$remote_addr`, définir `TRUST_PROXY=1` dans le service : les quotas utilisent alors l'adresse du visiteur derrière le proxy. Désactivé par défaut ; ne jamais activer si des clients non fiables accèdent directement au port Node, ni si Nginx ne remplace pas l'en-tête. Les limites globales PVGIS (concurrence et départs/seconde) restent en place.

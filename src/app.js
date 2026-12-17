@@ -55,9 +55,6 @@ createMonthInputs($('consumption-months'),'cons');
 createMonthInputs($('production-months'),'prod');
 const formatNumbers=setupNumericInputs(form);
 const refreshPreviews=setupInputPreviews();
-const shareSimulation=$('share-simulation');
-try{shareSimulation.checked=localStorage.getItem('solaire:share-simulation')!=='no';}catch{}
-shareSimulation.addEventListener('change',()=>{try{localStorage.setItem('solaire:share-simulation',shareSimulation.checked?'yes':'no');}catch{}});
 trackUsage('visit');
 function fillInputs() {
   $('preservation').checked=state.preservation===true;
