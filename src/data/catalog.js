@@ -3,7 +3,12 @@ export const CATALOG=[{id:'custom',label:'Configuration libre'},...PRODUCTS];
 export function productLink(product){
   for(const key of ['affiliateUrl','productUrl','source']){
     const raw=product?.[key];if(!raw)continue;
-    try{const url=new URL(raw);if(url.protocol==='https:')return {url:url.href,affiliated:key==='affiliateUrl'};}catch{}
+    let url;
+    try{url=new URL(raw);}catch{continue;}
+    if(url.protocol!=='https:')continue;
+    const ecoflow=url.hostname==='ecoflow.com'||url.hostname.endsWith('.ecoflow.com');
+    if(ecoflow)url.searchParams.set('aff','4');
+    return {url:url.href,affiliated:ecoflow||key==='affiliateUrl'};
   }
   return null;
 }

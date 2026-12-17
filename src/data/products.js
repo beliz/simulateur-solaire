@@ -1,4 +1,4 @@
-/** Catalogue éditable : une entrée par kit. affiliateUrl vide = lien fabricant sans affiliation.
+/** Catalogue éditable : une entrée par kit. La référence EcoFlow est ajoutée dans catalog.js.
  * Ne jamais inventer une URL partenaire : coller ici le lien fourni par votre programme.
  * Les capacités reprennent les valeurs annoncées par le fabricant.
  */

@@ -56,7 +56,11 @@ test('Catalogue indépendant : cycles et liens affiliés sécurisés',()=>{
   for(const p of CATALOG.filter(p=>p.source)){
     if(p.kind!=='panels')assert.equal(applyPreset(freshState(),p.id).batteryLifetimeCycles,p.cycles);
     if(p.archived)assert.equal(productLink(p),null);
-    else assert.match(productLink(p).url,/\?variant=\d+$/);
+    else if(p.brand==='EcoFlow'){
+      const link=productLink(p);
+      assert.equal(link.affiliated,true);
+      assert.equal(link.url,p.productUrl+'&aff=4');
+    }
   }
   assert.equal(productLink({affiliateUrl:'https://example.org/partner',productUrl:'https://example.org/product'}).affiliated,true);
   assert.equal(productLink({affiliateUrl:'javascript:alert(1)',productUrl:'https://example.org/product'}).affiliated,false);
@@ -76,4 +80,15 @@ test('Durée automatique en années complètes et durée manuelle indépendante'
   assert.ok(chart.includes('>'+n+'</text>'));
  }
  assert.equal(simulate({...c,batteryLifetimeYears:12,studyYears:20}).studyYears,20);
+});
+
+test('Affiliation EcoFlow unique, limitée au domaine et compatible avec les variantes',()=>{
+  const link=productUrl=>productLink({productUrl}).url;
+  assert.equal(link('https://ecoflow.com/p'),'https://ecoflow.com/p?aff=4');
+  const expected='https://fr.ecoflow.com/p?variant=123&aff=4#prix';
+  assert.equal(link('https://fr.ecoflow.com/p?variant=123&aff=1&aff=2#prix'),expected);
+  assert.equal(link(expected),expected);
+  for(const url of ['https://autreecoflow.com/p','https://ecoflow.com.example.org/p']){
+    assert.deepEqual(productLink({source:url}),{url,affiliated:false});
+  }
 });

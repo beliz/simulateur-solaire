@@ -100,13 +100,7 @@ Les préconfigurations conservent les prix déjà saisis : renseignez les prix d
 
 Éditer **[src/data/products.js](src/data/products.js)** : données uniquement, une entrée par kit, identifiant stable, caractéristiques, source et date de vérification. La logique de préremplissage est séparée dans `src/data/catalog.js`. `cycles` préremplit le repère du fabricant. `capacity` indique la capacité nominale avant préservation.
 
-Pour monétiser un kit, remplir son `affiliateUrl` avec le lien fourni par votre programme partenaire. Exemple de propriété à ajouter dans une entrée :
-
-```js
-affiliateUrl: 'https://votre-lien-partenaire-fourni-par-la-marque'
-```
-
-Ne pas utiliser cette URL d’illustration : coller votre véritable lien. Une valeur vide conserve `productUrl`, sans affiliation. Seules les URL HTTPS sont acceptées. Le bouton et le PDF utilisent le lien sélectionné ; un lien affilié est signalé dans l’interface et porte `rel="sponsored noopener noreferrer"`. Le lien fabricant commun peut mener à une page avec variantes : vérifier et remplacer `productUrl` pour pointer exactement vers votre offre commerciale.
+La fonction `productLink` ajoute automatiquement `aff=4` aux liens HTTPS vers EcoFlow et ses sous-domaines. Elle conserve la variante sélectionnée. Les boutons affiliés portent `rel="sponsored noopener noreferrer"`. Pour une autre marque, renseignez `affiliateUrl` si vous disposez d’un lien partenaire.
 
 ## Durées et sources
 
